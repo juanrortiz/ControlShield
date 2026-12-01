@@ -1,0 +1,5 @@
+Nmap version 7.993 ( https://nmap.org )
+Platform: arm-apple-darwin27.0.0
+Compiled with: nmap-liblua-5.4.9 openssl-4.1.0 libssh2-1.11.1 libz-1.2.12 libpcre2-10.49 nmap-libpcap-(64-bit nmap-libdnet-1.18.2 ipv6
+Compiled without:
+Available nsock engines: kqueue poll select

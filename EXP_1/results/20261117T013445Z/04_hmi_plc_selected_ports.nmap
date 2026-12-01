@@ -1,0 +1,16 @@
+# Nmap 7.993 scan initiated Mon Nov 16 17:35:20 2026 as: nmap -sT -Pn -n -p 80,443,502,44818,8080 --open -oA results/20261117T013445Z/04_hmi_plc_selected_ports 192.168.8.10 192.168.8.11
+Nmap scan report for 192.168.8.10
+Host is up (0.31s latency).
+Not shown: 3 closed tcp ports (conn-refused)
+PORT    STATE SERVICE
+80/tcp  open  http
+502/tcp open  mbap
+
+Nmap scan report for 192.168.8.11
+Host is up (0.0046s latency).
+Not shown: 4 filtered tcp ports (no-response)
+Some closed ports may be reported as filtered due to --defeat-rst-ratelimit
+PORT    STATE SERVICE
+502/tcp open  mbap
+
+# Nmap done at Mon Nov 16 17:35:23 2026 -- 2 IP addresses (2 hosts up) scanned in 3.14 seconds

@@ -1,0 +1,46 @@
+
+============================================================
+STEP 1: Discovery
+============================================================
+  OPEN  502    Modbus TCP
+
+============================================================
+STEP 2: Fingerprinting
+============================================================
+{
+  "host": "192.168.8.11",
+  "port": 502,
+  "device_identification": {
+    "0": "Schneider Electric",
+    "1": "TM221CE24T",
+    "2": "V1.0"
+  },
+  "notes": []
+}
+
+============================================================
+STEP 3: Register/coil enumeration (range (0, 20))
+============================================================
+  coils: 20 live address(es) -> [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+  discrete_inputs: 20 live address(es) -> [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+  holding_registers: 20 live address(es) -> [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+  input_registers: 20 live address(es) -> [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+
+============================================================
+STEP 4: Behavioral inference (20 samples, 0.3s apart -- ~6s)
+============================================================
+Traceback (most recent call last):
+  File "/Users/rushisharma/Desktop/Fall 2026/4311/ControlShield/EXP_3/scripts/plc_discovery.py", line 610, in <module>
+    main()
+    ~~~~^^
+  File "/Users/rushisharma/Desktop/Fall 2026/4311/ControlShield/EXP_3/scripts/plc_discovery.py", line 597, in main
+    run_pipeline(args.host, args.port, address_range=tuple(args.range),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 samples=args.samples, interval=args.interval)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rushisharma/Desktop/Fall 2026/4311/ControlShield/EXP_3/scripts/plc_discovery.py", line 543, in run_pipeline
+    series = poll_live_addresses(host, port, live, samples=samples, interval=interval)
+  File "/Users/rushisharma/Desktop/Fall 2026/4311/ControlShield/EXP_3/scripts/plc_discovery.py", line 362, in poll_live_addresses
+    time.sleep(interval)
+    ~~~~~~~~~~^^^^^^^^^^
+KeyboardInterrupt

@@ -1,0 +1,4 @@
+{"timestamp_utc": "2026-11-17T01:44:53.491756+00:00", "actor": "authorized_lab_attacker_simulation", "action": "connection_success", "target": "192.168.8.11", "port": 502, "mode": "write-coil"}
+{"timestamp_utc": "2026-11-17T01:44:53.494972+00:00", "actor": "authorized_lab_attacker_simulation", "action": "coil_write_begin", "coil": 4, "symbol": "%M4 Maintenance bypass (ON defeats the level-80 stop)", "value_before": null, "requested_value": 0}
+{"timestamp_utc": "2026-11-17T01:44:53.513041+00:00", "actor": "authorized_lab_attacker_simulation", "action": "coil_write_result", "coil": 4, "symbol": "%M4 Maintenance bypass (ON defeats the level-80 stop)", "observed_value": null, "matched": null}
+Wrote coil 4 (%M4 Maintenance bypass (ON defeats the level-80 stop)) = 0. Run again with --value 1 to set it back.

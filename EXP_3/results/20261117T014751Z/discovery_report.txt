@@ -1,0 +1,122 @@
+
+============================================================
+STEP 1: Discovery
+============================================================
+  OPEN  502    Modbus TCP
+
+============================================================
+STEP 2: Fingerprinting
+============================================================
+{
+  "host": "192.168.8.11",
+  "port": 502,
+  "device_identification": {
+    "0": "Schneider Electric",
+    "1": "TM221CE24T",
+    "2": "V1.0"
+  },
+  "notes": []
+}
+
+============================================================
+STEP 3: Register/coil enumeration (range (0, 20))
+============================================================
+  coils: 20 live address(es) -> [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+  discrete_inputs: 20 live address(es) -> [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+  holding_registers: 20 live address(es) -> [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+  input_registers: 20 live address(es) -> [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+
+============================================================
+STEP 4: Behavioral inference (20 samples, 0.3s apart -- ~6s)
+============================================================
+
+-- Classifications --
+  coils[0]                     static (always same value)
+  coils[1]                     static (always same value)
+  coils[2]                     static (always same value)
+  coils[3]                     static (always same value)
+  coils[4]                     static (always same value)
+  coils[5]                     static (always same value)
+  coils[6]                     static (always same value)
+  coils[7]                     static (always same value)
+  coils[8]                     static (always same value)
+  coils[9]                     static (always same value)
+  coils[10]                    static (always same value)
+  coils[11]                    static (always same value)
+  coils[12]                    static (always same value)
+  coils[13]                    static (always same value)
+  coils[14]                    static (always same value)
+  coils[15]                    static (always same value)
+  coils[16]                    static (always same value)
+  coils[17]                    static (always same value)
+  coils[18]                    static (always same value)
+  coils[19]                    static (always same value)
+  discrete_inputs[0]           static (always same value)
+  discrete_inputs[1]           static (always same value)
+  discrete_inputs[2]           static (always same value)
+  discrete_inputs[3]           static (always same value)
+  discrete_inputs[4]           static (always same value)
+  discrete_inputs[5]           static (always same value)
+  discrete_inputs[6]           static (always same value)
+  discrete_inputs[7]           static (always same value)
+  discrete_inputs[8]           static (always same value)
+  discrete_inputs[9]           static (always same value)
+  discrete_inputs[10]          static (always same value)
+  discrete_inputs[11]          static (always same value)
+  discrete_inputs[12]          static (always same value)
+  discrete_inputs[13]          static (always same value)
+  discrete_inputs[14]          static (always same value)
+  discrete_inputs[15]          static (always same value)
+  discrete_inputs[16]          static (always same value)
+  discrete_inputs[17]          static (always same value)
+  discrete_inputs[18]          static (always same value)
+  discrete_inputs[19]          static (always same value)
+  holding_registers[0]         static -> likely configuration / setpoint
+  holding_registers[1]         static -> likely configuration / setpoint
+  holding_registers[2]         static -> likely configuration / setpoint
+  holding_registers[3]         static -> likely configuration / setpoint
+  holding_registers[4]         static -> likely configuration / setpoint
+  holding_registers[5]         static -> likely configuration / setpoint
+  holding_registers[6]         static -> likely configuration / setpoint
+  holding_registers[7]         static -> likely configuration / setpoint
+  holding_registers[8]         static -> likely configuration / setpoint
+  holding_registers[9]         static -> likely configuration / setpoint
+  holding_registers[10]        static -> likely configuration / setpoint
+  holding_registers[11]        static -> likely configuration / setpoint
+  holding_registers[12]        static -> likely configuration / setpoint
+  holding_registers[13]        static -> likely configuration / setpoint
+  holding_registers[14]        static -> likely configuration / setpoint
+  holding_registers[15]        static -> likely configuration / setpoint
+  holding_registers[16]        static -> likely configuration / setpoint
+  holding_registers[17]        static -> likely configuration / setpoint
+  holding_registers[18]        static -> likely configuration / setpoint
+  holding_registers[19]        static -> likely configuration / setpoint
+  input_registers[0]           static -> likely configuration / setpoint
+  input_registers[1]           static -> likely configuration / setpoint
+  input_registers[2]           static -> likely configuration / setpoint
+  input_registers[3]           static -> likely configuration / setpoint
+  input_registers[4]           static -> likely configuration / setpoint
+  input_registers[5]           static -> likely configuration / setpoint
+  input_registers[6]           static -> likely configuration / setpoint
+  input_registers[7]           static -> likely configuration / setpoint
+  input_registers[8]           static -> likely configuration / setpoint
+  input_registers[9]           static -> likely configuration / setpoint
+  input_registers[10]          static -> likely configuration / setpoint
+  input_registers[11]          static -> likely configuration / setpoint
+  input_registers[12]          static -> likely configuration / setpoint
+  input_registers[13]          static -> likely configuration / setpoint
+  input_registers[14]          static -> likely configuration / setpoint
+  input_registers[15]          static -> likely configuration / setpoint
+  input_registers[16]          static -> likely configuration / setpoint
+  input_registers[17]          static -> likely configuration / setpoint
+  input_registers[18]          static -> likely configuration / setpoint
+  input_registers[19]          static -> likely configuration / setpoint
+
+-- Packed 32-bit float candidates --
+  holding_registers[0:1]: plausible packed 32-bit float (big-endian)
+    sample values: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]...
+  input_registers[0:1]: plausible packed 32-bit float (big-endian)
+    sample values: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]...
+
+-- Correlated pairs (|r| >= 0.7) --
+  none found
