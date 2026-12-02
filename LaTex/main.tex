@@ -1,19 +1,31 @@
-
 \documentclass[journal]{IEEEtran}
 
 \usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{cite}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[hyphens]{url}
 \usepackage{hyperref}
 
-\ifCLASSINFOpdf
-\else
-\fi
+% \lstset{basicstyle=\ttfamily\scriptsize,breaklines=true,frame=single,columns=fullflexible,keepspaces=true,showstringspaces=false}
 
-% *** SUBFIGURE PACKAGES ***
+\lstset{basicstyle=\ttfamily\scriptsize,breaklines=true,frame=single,
+  columns=fullflexible,keepspaces=true,showstringspaces=false,
+  belowcaptionskip=10pt}
+% Visible marker for items the team still has to supply or confirm.
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+% PLC address, e.g. \pt{M4} prints %M4.
+\newcommand{\pt}[1]{\texttt{\%#1}}
+% Evidence file name that may break across lines.
+\newcommand{\ev}[1]{\path{#1}}
 
-% figure.
-
-\hyphenation{op-tical net-works semi-conduc-tor}
-
+\hyphenation{op-tical net-works semi-conduc-tor Mod-bus Guard-ian}
+\makeatletter
+\AtBeginDocument{\def\lst@makecaption#1#2{\@makecaption{#1}{#2}\vskip\belowcaptionskip}}
+\makeatother
 
 \begin{document}
 \title{ControlShield: Network Security \\and Forensics for \\Industrial Control Systems}
@@ -22,280 +34,1485 @@
         Rushi~Sharma,~(MSEE),
         David~Jessup,~(BSECE),
         and~Harrison~Hsu~(BSECE)
-\thanks{The authors are students from California Polytechnic Pomona.}}
-
-
-
+\thanks{The authors are students at California State Polytechnic University, Pomona.}}
 
 \markboth{ECE 4311.01 --- Network Forensics, Fall 2026 Final Project}%
 {ControlShield: Network Security and Forensics for Industrial Control Systems}
 
 \maketitle
 
-% in the abstract or keywords.
 \begin{abstract}
 Industrial Control Systems (ICS) are critical components of modern automated
 infrastructure, encompassing sectors such as logistics, manufacturing, energy
 and utilities. Security and forensics on Programmable Logic Controllers (PLC)
 are paramount due to the potential consequences of cyber threats and
-vulnerabilities. This project presents ControlShield, an Industrial PLC Guardian
-that provides integrated intrusion detection and prevention capabilities to
-safeguard ICS environments.
+vulnerabilities. This project presents ControlShield, an industrial PLC Guardian
+that provides network intrusion detection, forensic logging and active response
+to safeguard ICS environments.
 
-\\ \hspace*{1em}The experiments conduct greybox analysis on a simulated ICS
-network with a TM212CE24T PLC, HMIS5T HMI and a managed TP-Link TL-SG105E switch.
-The PLC Guardian is a Windows based python application that monitors the network
-for malicious activity and provides real-time alerts and mitigation actions. The
-design theory is a fully integrated PLC IPS that communcates directly with the
-PLC to prevent malicious activity.
+The experiments conduct greybox and partial blackbox analysis on a physical
+testbed consisting of a TM221CE24T PLC, an HMIS5T HMI and a managed TP-Link
+TL-SG105E switch running a simulated water tank. The PLC Guardian is a Python
+application that decodes Modbus TCP traffic copied from a mirrored switch port,
+classifies each request against a source allowlist and protected-point rules,
+records the result in a SHA-256 hash-chained evidence log and, when enabled,
+writes a lockout bit that the PLC logic uses to halt the process.
 
-\\ \hspace*{1em}The results demonstrated the effectiveness of ControlShield in
-near real-time detection using port mirroring and packet analysis. The PLC
-Guardian successfully identified and mitigated various attack scenarios, including
-exploitation of exposed services such as diagnostics web portal and Modbus TCP attacks.
-There is also experiments conducted to blackbox footprinting and reconnaissance
-attacks for system discovery.
-
-\\ \hspace*{1em}In conclusion, ControlShield provides a comprehensive solution for
-enhancing the security and resilience of Industrial Control Systems.
+In nine analyzed captures containing 8{,}584 Modbus requests, the configured
+policy flagged all 1{,}693 requests from the attacker workstation and blocked no
+request from legitimate hosts; because the attacker was not on the allowlist,
+this measures the correctness of the policy rather than detection of an unknown
+technique. In one live test each, the lockout write reached the network 18~ms
+after the attacker's first Modbus request and 54~ms after an unauthorized
+connection to the HMI web port. With the lockout armed the tank level held at 50\% while the
+bypass remained set; without it the level climbed past the overload threshold.
+The response is reactive: the attacker's packet still reaches its target. Under
+a burst of 1{,}681 discovery requests, Guardian's processing fell as much as
+6.4~s behind the traffic. Inline blocking was implemented and exercised on a
+bench but not deployed on the hardware testbed.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Industrial control systems, programmable logic controllers, network security,
-intrusion detection and prevention, network forensics, cybersecurity.
+Industrial control systems, programmable logic controllers, Modbus TCP, network
+security, intrusion detection and prevention, network forensics, cybersecurity.
 \end{IEEEkeywords}
 
 \IEEEpeerreviewmaketitle
 
+% =====================================================================
 \section{Introduction}
 
-\IEEEPARstart{T}{he} goal of this report is to document the experiments conducted for
-the ControlShield project. For a bit of context, automated control systems has been
-ever evolving since the late 1960s (see Figure~\ref{fig:relay-ladder}).
+\IEEEPARstart{T}{he} goal of this report is to document the experiments
+conducted for the ControlShield project. For a bit of context, automated control
+systems have been ever evolving since the late 1960s (see
+Figure~\ref{fig:relay-ladder}).
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\columnwidth]{images/RelayLadder.jpg}
   \caption{A hard wired control system using traditional rack
-  implementations of timers, relays, contactors, etc.}
+  implementations of timers, relays, contactors, etc.
+  Source: \href{https://ladderlogicworld.com/relay-logic-vs-ladder-logic/}{Ladder Logic World}.}
   \label{fig:relay-ladder}
 \end{figure}
 
-\\Automation using relay logic is labor intensive, difficult to troubleshoot
-and hard to modify. Making it nearly immutable to system integrations or future
-upgrade implementations. The PLC (see Figure~\ref{fig:retro-plc}) sought to replace
-these hard-wired relay systems and revolutionize manufacturing and facility
-automations.
+Automation using relay logic is labor intensive, difficult to troubleshoot and
+hard to modify, which makes it nearly immutable to system integrations or future
+upgrades. The PLC sought to replace these
+hard-wired relay systems and revolutionize manufacturing and facility
+automation.
 
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\columnwidth]{images/Modicon084.jpg}
-  \caption{The Modicon 084 was early development of the Programmable
-    Logic Controller designed in 1968 by Dick Morley's Bedford Associates.}
-  \label{fig:retro-plc}
-\end{figure}
+Since their inception PLCs have taken dominance in the automation and industrial
+controls sector. With the evolution of technology these controllers have adopted
+numerous features including web servers, network communication, safety
+mechanisms and standardized protocols, to name a few. With the modernization of
+this technology, the threat landscape has followed suit. A programmable logic
+controller has several layers of abstraction on top of conventional x86 and ARM
+based controllers. Malicious Cyber Actors (MCA) and foreign entities familiar
+with these architectures can use Common Vulnerabilities and Exposures (CVE) to
+carry out attacks.
 
-\\Since their inception the PLC has taken dominance in the automation and
-industrial controls sectore. With the evolution of technology these controllers
-have adapted numerous features including web servers, network communication,
-safety mechanisms and standardized protocols to name a few. With the modernization
-of this technology, the threat landscape has also followed suit. The programmable
-logic controller has several layers of abstraction on top of conventional
-x86 and ARM based controllers. Malicious Cyber Actors (MCA) and foreign entities
-familiar with these architectures can find Common Vulnerabilities and
-Exposures (CVE) to carry out attacks.
+On July 30, 2026, the FBI and EPA issued a joint public service announcement
+about attacks on operational technology~\cite{fbi-ics-2026}. Since July 27,
+water and wastewater utilities in at least seven states had reported incidents to
+the FBI, some of which degraded water operations. The announcement identified
+Internet-facing Rockwell Automation/Allen-Bradley MicroLogix 1100 and 1400
+controllers. After reaching them remotely, the actors changed IP addresses and
+passwords, causing a loss of monitoring and, in some cases, control. Reported
+effects included loss of pressure and flooding, and the agencies warned that
+pressure loss could potentially allow untreated groundwater to seep into pipes.
+In Michigan, state officials confirmed that nine water systems were targeted; the
+state environmental agency said all continued to operate
+safely~\cite{clickondetroit-water}. The conduit for such an attack is an exposed
+controller: a device placed so that the internal control network is bridged to
+public services.
 
-\\Earlier this year the FBI reported MCA's causing operational disruption to
-nine water systems in Michigan. The target being multiple mature end-of-life (EOL)
-Rockwell Allen-Bradley controllers namely the MicroLogix 1100 and 1400 series
-(see~\cite{fbi-ics-2026}). The conduit for this attack was open-network facing
-controllers. These device were placed in a manner where the internal control
-network was bridged to public services. MCA's used this bridge to remote into
-all of the PLCs and change crucial device configurations such as setting
-passwords and changing IP addresses. This very simplistic vulnerability caused
-loss of water pressure and flooding. Even reportedly could've allowed untreated
-ground water to seep in to piping system. ControlShield is a cyber attack
-simulation project to integrate Network Intrusion Prevention (NIPS) and
-Detection Systems (NIDS) into a control network.
+ControlShield is a cyber attack simulation project that integrates Network
+Intrusion Detection (NIDS) and Network Intrusion Prevention (NIPS) concepts into
+a control network. This report makes the following contributions:
+\begin{itemize}
+  \item a Modbus TCP decoder and per-source authorization policy that separates
+        read, write and configuration actions, including a vendor function code
+        that the legitimate HMI uses for routine polling;
+  \item a hash-chained evidence log and report generator designed for forensic
+        reconstruction;
+  \item a PLC-assisted active response for a monitor that is not in the traffic
+        path, with triggers from both Modbus TCP and HTTP;
+  \item an evaluation on physical hardware, including the cases where the
+        approach is blind, slow or capable of causing harm.
+\end{itemize}
 
+Section~\ref{sec:scenario} presents the threat scenario and
+Section~\ref{sec:background} the necessary protocol background.
+Section~\ref{sec:method} describes the testbed and method, and
+Section~\ref{sec:design} the design of PLC Guardian. Section~\ref{sec:results}
+reports the experiments, Section~\ref{sec:discussion} discusses limitations and
+lessons learned, and Section~\ref{sec:conclusion} concludes.
+
+% =====================================================================
 \section{Scenario}
-A water facilitation plant has been compromised by an MCA.
-This person manages to gain direct access to an internal control network similarly
-to the threat in Michigan. This entity does not have any previous knowledge of
-the automation infrastructure but does have the technicality to apply off-the-shelf
-tooling like NMAP, Wireshark and Python. This project will prove even without
-the expertise of a professional, critical damage can still arrise from basic
-computering skills in the hands of a malicious actor. 
+\label{sec:scenario}
+A water facility has been compromised by an MCA. This person manages to gain
+direct access to an internal control network, similar in effect to the threat
+described above. This entity does not have any previous knowledge of the
+automation infrastructure but does have the technical ability to apply
+off-the-shelf tooling like Nmap, Wireshark and Python. This project aims to show
+that even without the expertise of a professional, serious damage can still
+arise from basic computing skills in the hands of a malicious actor.
 
-\\Some other potential threats can stem from insiders, specifically personnel
-who have complete access and knowledge of the internal system. The PLC software used
-in this simulation generates useful documentation that is reminiscent of
-proprietary documentation in real world applications (see Figure~\ref{fig:pdf}).
-Insider threats have access to this documentation, though in this simulation
-the attacker won't have this knowledge, fingerprinting the system can give
-just as good detail.
+Other potential threats can stem from insiders, specifically personnel who have
+complete access to and knowledge of the internal system. The PLC software used in
+this simulation generates documentation that is reminiscent of proprietary
+documentation in real world applications (see Figure~\ref{fig:pdf}). Insider
+threats have access to this documentation. In this simulation the attacker does
+not need it: fingerprinting and the exposed web page reveal much of the same
+information, as Section~\ref{sec:results} shows.
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\columnwidth]{images/pdfdoc.png}
-  \caption{This documentation directly outlines the automation logic and
-    device configuration for the simulated control system.}
+  \caption{Generated project documentation outlining the automation logic and
+  device configuration of the simulated control system.}
   \label{fig:pdf}
 \end{figure}
 
-\section{Methodology}
-This simulation will be conducted on physical real-world hardware in an isolated
-test environment. The environment network layout can be visualized in the diagram
-provided (see in Figure~\ref{fig:topology}). This configuration will mimick a basic
-managed switch network where all traffic is port mirroed to the PLC Guardian. From
-here the Guardian will monitor the traffic with a custom application created to
-detect and prevent intrusions within the network.
+\subsection{Attacker Model}
+The attacker has a host on the same Ethernet segment as the controller and HMI,
+configured here as \texttt{192.168.8.99}. The attacker can send arbitrary TCP
+traffic but does not control the switch, the PLC program or the Guardian host. We
+consider two levels of prior knowledge. In the \emph{greybox} case the attacker
+knows the PLC address and the address of the maintenance bypass. In the
+\emph{partial blackbox} case the attacker is given the PLC address only and must
+discover the rest. A full blackbox test, with no address given for a Modbus
+campaign, remains future work. Spoofing both the IP and MAC address of an
+authorized host, denial of service against the switch, and physical access are
+out of scope.
 
-\\In order to properly intercept malicious packets before they reach a device, an
-inline set up will need to be configured. The thought process for going with a port
-mirrored configuration is that most existing facilities have 24 hour operations,
-meaning there is very little downtime to re-configure an entire network. Also the
-criticality and risk assessment in implementing an entirely different network structure
-could result in unintended communication issues. By simply copying the entire
-traffic of the network and sending it directly to the newly installed Guardian.
+\subsection{Security Objectives}
+From the attacker model we derive five objectives. Guardian should (1) detect
+traffic from sources that are not authorized, (2) distinguish an authorized
+change from an unauthorized one, (3) preserve evidence in a form where later
+alteration can be detected, (4) attribute each change to a source and state
+whether the PLC accepted it, and (5) prevent the unauthorized change or, where
+that is not possible, limit its physical effect.
+
+% =====================================================================
+\section{Background and Related Work}
+\label{sec:background}
+
+\subsection{Modbus TCP}
+\label{sec:modbus}
+Modbus is a request and response application protocol~\cite{modbus-app}. On
+Ethernet each message is carried over TCP, normally port 502, behind a seven byte
+MBAP header~\cite{modbus-tcp}: a two byte transaction identifier, a two byte
+protocol identifier equal to zero, a two byte length and a one byte unit
+identifier. The protocol data unit that follows begins with a function code. A
+server reports an error by setting the high bit of the function code and
+returning an exception code. Table~\ref{tab:fc} lists the codes that matter in
+this project.
+
+\begin{table}[t]
+\caption{Modbus Function Codes Relevant to This Project}
+\label{tab:fc}
+\centering
+\begin{tabular}{@{}rll@{}}
+\toprule
+Code & Name & Class \\
+\midrule
+1, 2 & Read coils, discrete inputs & read \\
+3, 4 & Read holding, input registers & read \\
+5 & Write single coil & write \\
+6 & Write single register & write \\
+15, 16 & Write multiple coils, registers & write \\
+43 & Encapsulated interface (device ID) & read \\
+90 & Vendor specific (Schneider UMAS) & see text \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The base protocol carries no user identity, password or message authentication:
+a server that accepts a TCP connection will process any well formed request. The
+Modbus Organization publishes a separate Modbus/TCP Security specification that
+wraps Modbus in TLS with X.509 certificates on TCP port
+802~\cite{modbus-security}. Our testbed used plain Modbus TCP. The Schneider FAQs
+reviewed list Modbus TCP for the M221~\cite{schneider-m221-protocols} and place
+its Modbus server on TCP port 502~\cite{schneider-m221-ports}. Neither these
+pages nor our project export identifies a Modbus/TCP Security option.
+
+\subsection{Schneider Function Code 90}
+Schneider engineering software uses function code 90 (0x5A) to carry a
+proprietary protocol known as UMAS~\cite{kaspersky-umas}. Published research has
+focused on larger Modicon families, and the meaning of individual sub-functions
+on the M221 was not independently verified in this project. One observation
+proved important: the legitimate HMI in our testbed sends function code 90,
+sub-code 0x74, as part of its normal polling cycle. A rule that treats every
+function code 90 message as an engineering action therefore flags routine
+operation.
+
+\subsection{Related Work}
+General purpose network security tools already understand Modbus. Suricata, for
+example, provides a \texttt{modbus} rule keyword that can match on the function,
+on data access including address and value, and on the unit
+identifier~\cite{suricata-modbus}. ControlShield does not compete with such
+engines. It is a small, purpose built tool whose rules are expressed in terms of
+one process, whose output is designed as evidence, and which can ask the PLC
+itself to take a protective action. NIST SP~800-82 provides guidance for
+securing operational technology, including network architecture and
+countermeasures~\cite{nist80082}. NIST SP~800-86 describes the integration of
+forensic techniques into incident response as collection, examination, analysis
+and reporting~\cite{nist80086}; our evidence handling follows that sequence.
+
+% =====================================================================
+\section{Methodology}
+\label{sec:method}
+This simulation is conducted on physical hardware in an isolated test
+environment. The network layout is shown in Figure~\ref{fig:topology}. This
+configuration mimics a basic managed switch network where traffic is port
+mirrored to the PLC Guardian. From there the Guardian monitors the traffic with a
+custom application created to detect intrusions and respond to them.
+
+In order to intercept malicious packets before they reach a device, an inline set
+up needs to be configured. The reason for choosing a port mirrored configuration
+is that many existing facilities operate 24 hours a day, meaning there is very
+little downtime in which to reconfigure an entire network. The criticality and
+risk assessment of implementing a different network structure could also reveal
+the potential for unintended communication issues. By comparison, copying the
+traffic of the network to a newly installed Guardian leaves the existing control
+path unchanged.
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\columnwidth]{images/topology.png}
-  \caption{Simulated Network topology for the ControlShield project.}
+  \caption{Simulated network topology for the ControlShield project, showing the
+  mirror setting recorded on November~9, 2026. The set of mirrored ports changed
+  during the project; see the text.}
   \label{fig:topology}
 \end{figure}
 
-\\The hardware consists of a TM212CE24T Schneider Electric PLC, this is a an industrial
-that is used in automating smaller applications such as a conveyors, water pumps,
-PID control loops and many other real world applications. This controller is
-significantly more capable than the MicroLogix in the Michigan Wasterwater facility.
-Next is the Human Machine Interface (HMI) model HMIS5T also by Schneider Electric. This
-is a graphical user interface for operating the system in the field. A custom user
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\columnwidth]{images/testbed_photo.png}
+  \caption{Physical testbed showing the HMIS5T HMI (lower left), TM221CE24T PLC
+  (lower right) and TP-Link TL-SG105E switch (top).}
+  \label{fig:testbed}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[height=0.40\columnwidth]{images/hmi_photo.jpg}\hfill
+  \includegraphics[height=0.40\columnwidth]{images/plc_photo.jpg}
+  \caption{Control hardware: the HMI (left), shown unpowered, and the
+  TM221CE24T PLC (right).}
+  \label{fig:hmi-plc}
+\end{figure}
+
+Figure~\ref{fig:testbed} shows the physical testbed, and Figure~\ref{fig:hmi-plc} shows
+the HMI and PLC individually.
+The hardware consists of a TM221CE24T Schneider Electric PLC, an industrial
+controller used to automate smaller applications such as conveyors, water pumps,
+PID control loops and many other real world applications. Next is the Human
+Machine Interface (HMI), model HMIS5T, also by Schneider Electric. This is a
+graphical interface for operating the system in the field. A custom user
 interface was developed to simulate a water tank filling up until hitting a set
-threshold (see in Figure~\ref{fig:tank80}).
+threshold (see Figure~\ref{fig:tank80}). Table~\ref{tab:hosts} lists the hosts
+and Table~\ref{tab:sw} the software.
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\columnwidth]{images/HMI_80pct.png}
   \caption{This is the graphical interface for the HMI that was made to simulate
-    the Waste Water Facility.}
+    the Waste Water Facility, shown in the Vijeo Designer runtime at the 80\%
+    level.}
   \label{fig:tank80}
 \end{figure}
 
+\begin{table}[t]
+\caption{Testbed Hosts}
+\label{tab:hosts}
+\centering
+\begin{tabular}{@{}llp{3.4cm}@{}}
+\toprule
+Address (192.168.8.x) & Role & MAC observed on the wire \\
+\midrule
+.11 & PLC & 00:80:f4:54:1d:67 \\
+.10 & HMI & 00:00:54:0b:c5:9a \\
+.2  & Authorized laptop & 00:e0:4c:1d:3d:70 \\
+.50 & Guardian & 00:e0:4c:68:00:f4 (changed later with the adapter) \\
+.99 & Attacker & 00:e0:4c:1d:3d:70 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The attacker and the authorized laptop share a MAC address because the same USB
+Ethernet adapter served both roles. MAC based rules therefore cannot separate
+those two hosts, and every attacker detection in this report rests on the source
+IP address.
+
+\begin{table}[t]
+\caption{Software}
+\label{tab:sw}
+\centering
+\begin{tabular}{@{}p{3.2cm}p{4.7cm}@{}}
+\toprule
+Tool & Use \\
+\midrule
+EcoStruxure Machine Expert -- Basic & PLC programming and observation \\
+Vijeo Designer 6.2.12.2102 & HMI screens and web service \\
+Wireshark, TShark, dumpcap~\cite{wireshark} & Capture and independent analysis \\
+Python, Scapy~\cite{scapy} & PLC Guardian \\
+pymodbus & Lab client and discovery scripts \\
+Nmap~\cite{nmap} & Reconnaissance \\
+Git~\cite{controlshield-repo} & Version control \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{System Design}
-To simulate exposed services across a network, we utilized the HMI's internal web server
-feature. This allows the HMI to display a useful diagnostics server over the network
-hosted as an HTTP server. This web page allows maintenance personnel to activate
-hidden options or examine other controls related issues. Without the need of of being
-near the HMI. This server is exposed without any user credential, and even with the
-log in information; HTTP is not a secured protocol. Any user with access to the switch
-can easily tap in and capture this information as .pcap files using tools like
-Wireshark, tcpdump and windump.
+\label{sec:exposed}
+To simulate exposed services across a network, we used the HMI's internal web
+server feature. This allows the HMI to serve a diagnostics page over the network
+as an HTTP server. The page allows maintenance personnel to change hidden options
+or examine other controls related issues without being near the HMI. In our
+captures the write request to this server carried no user credential. Even with
+log in information, HTTP is not a secured protocol: a user able to observe the
+traffic can capture it as a packet capture file using tools like Wireshark,
+tcpdump or WinDump.
 
 \subsubsection{ICS Network Architecture}
-As mentioned in the previous section, all traffic is copied to the guard using the
-port mirrored method. This experiment is designed specifically for building with
-older network architectures, or facilities in which network downtime is critical.
-The more robust method for securing this network would be an inline approach or to
-put it simply, adding the Guardian in front of the PLC and HMI in order to completely
-stop all malicious packets from ever reaching the devices. With that said the approach
-taken during the ControlShield program indicates near real-time response detection from
-malicious activity. The PLC Guardian is logically interlocked with the Water Tanks control
-system.
+All monitored traffic is copied to the Guardian using the port mirrored method.
+This design is aimed at older network architectures, or facilities in which
+network downtime is critical. The more robust method for securing this network is
+an inline approach, which places the Guardian in front of the PLC and HMI so that
+malicious packets can be stopped before they reach the devices. The approach
+tested during ControlShield instead shows rapid detection of, and response to,
+malicious activity. The PLC Guardian is logically interlocked with the water
+tank's control system.
 
-\\Furthermore, the IP logic structure follows a very simple outline. All IP's from
-192.168.8.0-9 are considered authorized users with specific MAC addresses for their
-machines. 192.168.8.10-20 are controls devices, these IP's are for PLC's, VFD's, HMI's
-and other control level equipment with networking needs. finally 192.168.8.50-55 are
-for in-house servers or any IT level equipment. These IP's are all statically assigned
-and are tied to the equipment MAC address. Any device outside of these IP's are
-considered unknown and unauthorized user.
+The mirrored port assignment was PLC on switch port 2, HMI on port 3, attacker on
+port 4 and Guardian on port 5. The mirrored set changed during the project, and
+some earlier tests mirrored a single port. In the setting recorded on
+November~9, 2026, ports 2 and 3 were mirrored in both directions to port 5
+(Figure~\ref{fig:topology}). The attacker's port was not itself mirrored, but its
+traffic to or from the PLC or HMI crossed a mirrored port. This setting was
+recorded 17 minutes before the HTTP lockout capture and 26 minutes before the
+discovery capture.
 
-\subsubsection{PLC Guardian Design}
-Subsubsection text here.
+The addressing plan follows a simple convention. Addresses ending in 0--9 are
+intended for user workstations, 10--20 for control equipment such as PLCs,
+variable frequency drives and HMIs, and 50--55 for servers and other IT
+equipment, all statically assigned. The plan helps people read the network, but
+\emph{Guardian does not infer trust from address ranges}. It authorizes only the
+hosts listed individually in its configuration, with their MAC addresses and
+permitted actions. Any host that is not listed is treated as unknown, whatever
+its address.
 
-\subsection{Experiments and Results}
-Subsection text here.
+\subsubsection{Simulated Process and PLC Logic}
+The process is a water tank whose level is simulated by the PLC. Figure
+\ref{fig:ladder} shows the five rungs. Two 100~ms timers form a pulse generator
+(Rung0 and Rung1) that stands in for a level encoder. Each pulse advances counter
+\pt{C0}, whose value is copied to register \pt{MW0} (Rung2). When the counter
+reaches its preset of 80 the logic sets the stop bit \pt{M3}. Rung0 runs the
+pulse generator only when the start bit \pt{M2} is set and either the stop bit is
+clear \emph{or} the maintenance bypass \pt{M4} is set. The parallel \pt{M4}
+contact is the deliberately introduced vulnerability: it defeats the stop without
+changing any other state. The normally closed \pt{M7} contact in series with the
+rung is the Guardian lockout, which halts filling regardless of \pt{M4}. Rung4
+raises the overload indication \pt{Q0.2}, mirrored to \pt{M6}, when the level
+exceeds 100. Table~\ref{tab:map} gives the Modbus map.
 
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.74\textwidth]{images/ladder.png}
+  \caption{Ladder logic of the simulated tank, taken from the generated PLC
+  documentation. \texttt{\%M4} in parallel with the stop contact is the
+  vulnerability; \texttt{\%M7} in series on Rung0 is the Guardian lockout.}
+  \label{fig:ladder}
+\end{figure*}
 
-\subsubsection{Baseline Network Traffic Analysis}
-Subsubsection text here.
+\begin{table}[t]
+\caption{Modbus Map of the Simulated Process}
+\label{tab:map}
+\centering
+\begin{tabular}{@{}llp{4.2cm}@{}}
+\toprule
+Point & Protocol address & Meaning \\
+\midrule
+\pt{M2} & coil 2 & Start \\
+\pt{M3} & coil 3 & Stop, set at level 80 \\
+\pt{M4} & coil 4 & Maintenance bypass (vulnerability) \\
+\pt{M5} & coil 5 & Reset \\
+\pt{M6} & coil 6 & Overload indication (level above 100) \\
+\pt{M7} & coil 7 & Guardian lockout \\
+\pt{MW0} & holding reg.\ 0 & Tank level \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\subsubsection{Exposed Services Exploitation}
-Subsubsection text here.
+The overload is a software state. No water, pump or valve is involved.
 
-\subsubsection{Modbus TCP Attack}
-Subsubsection text here.
+Figure~\ref{fig:hmistates} shows the other states of the operator screen: an
+empty tank, a fill in progress and three alerts. The warning popup (shown at
+91\%) appears whenever the level is past the 80\% threshold, which cannot be
+passed unless the system is in maintenance mode. The overload popup appears when
+the level exceeds 100\% of tank capacity. The \emph{ControlShield} banner appears
+whenever the Guardian senses an attack and shuts down the system. The screens were
+captured from the Vijeo Designer runtime. They illustrate the interface only;
+they are not tied to a packet capture and are not used as evidence for any result.
 
-\subsubsection{Intrusion Prevention and Mitigation}
-Subsubsection text here.
+\begin{figure*}[t]
+  \centering
+  \begin{tabular}{@{}ccc@{}}
+    \includegraphics[width=0.29\textwidth]{images/HMI_0pct.png} &
+    \includegraphics[width=0.29\textwidth]{images/HMI_20pct.png} &
+    \includegraphics[width=0.29\textwidth]{images/HMI_Warning.png} \\
+    \footnotesize (a) Empty, 0\% & \footnotesize (b) Filling, 20\% &
+    \footnotesize (c) Warning, 91\% \\[4pt]
+  \end{tabular}\\
+  \begin{tabular}{@{}cc@{}}
+    \includegraphics[width=0.29\textwidth]{images/HMI_Overload.png} &
+    \includegraphics[width=0.29\textwidth]{images/HMI_ControlShield.png} \\
+    \footnotesize (d) Overload & \footnotesize (e) ControlShield banner, 25\%
+  \end{tabular}
+  \caption{HMI operator screen states in the Vijeo Designer runtime.}
+  \label{fig:hmistates}
+\end{figure*}
 
+\subsection{Evidence Collection and Handling}
+Captures were taken on the Guardian host from the mirror destination port. Each
+capture file is treated as evidence: it is not edited, renamed in place or
+overwritten, its SHA-256 digest is recorded in a capture inventory, and all
+analysis reads the original or a verified copy. Appendix~\ref{app:evidence} lists
+the files cited in this report with their digests. Packet numbers, counts and
+timings reported in Section~\ref{sec:results} were re-extracted with TShark
+independently of Guardian. Times are taken from the capture host clock. The clock
+was not verified against NTP for every session (one run sheet records an
+unsynchronized clock, last synchronized about 9.5~h earlier), so absolute times
+should be treated as approximate; intervals within one capture are unaffected by
+a constant offset. The HMI clock was set to 1999 and was not used.
+
+\subsection{Measures}
+We report four measures. \emph{Detection} is the fraction of attacker requests
+that receive a BLOCK decision. \emph{False blocks} are requests from legitimate
+hosts that receive a BLOCK decision; ALERT decisions are reported separately.
+\emph{Response latency} is the capture time from a triggering packet to Guardian's
+lockout write on the same wire. \emph{Process effect} is the tank level read from
+\pt{MW0} after the attack. A BLOCK decision made by a passive sensor means
+``would block''; it does not mean the packet was stopped.
+
+% =====================================================================
+\section{PLC Guardian Design}
+\label{sec:design}
+
+PLC Guardian is written in Python. The project proposal allowed C or Python;
+Python was selected so that one code base could serve the offline analyzer, live
+monitor, proxy and report generator on Windows and Linux. The decoder, policy,
+log and proxy use the standard library, and Scapy is needed only for capture
+files and live sniffing. Detection, logging and enforcement are kept in separate
+modules, so that the same policy produces the same verdict on a stored capture,
+on live traffic and in the inline proxy. Figure~\ref{fig:arch} shows the data
+flow and Table~\ref{tab:modes} the operating modes.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.86\textwidth]{images/guardian_architecture.png}
+  \caption{PLC Guardian data flow. Every sensor feeds one decoder, policy and
+  evidence log. A BLOCK verdict from a trusted sensor can trigger the active
+  response.}
+  \label{fig:arch}
+\end{figure*}
+
+\begin{table*}[t]
+\caption{PLC Guardian Operating Modes and Their Validation Level}
+\label{tab:modes}
+\centering
+\begin{tabular}{@{}llll@{}}
+\toprule
+Mode & Network position & Can stop a request? & Highest validation reached \\
+\midrule
+Offline (\texttt{analyze}, \texttt{baseline}, \texttt{forensics}) & none & no & lab captures \\
+Passive monitor (\texttt{monitor}) & mirror port & no & live hardware \\
+Active response (inside \texttt{monitor}) & mirror port, plus own PLC session & no, reacts afterward & live hardware \\
+HTTP watch (inside \texttt{monitor}) & mirror port & no, reacts afterward & live hardware \\
+Modbus proxy (\texttt{proxy}) & inline & yes & loopback with a mock PLC \\
+HTTP gate (\texttt{httpgate}) & inline & yes, per source address & tests with a stand-in HMI \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Decoder and Traffic Reassembly}
+The analyzer reassembles each TCP direction by sequence number, skips
+retransmissions, resynchronizes after capture gaps and splits the byte stream into
+MBAP frames. Responses are matched to requests by connection and transaction
+identifier. The HMI uses transaction identifier zero for every request, so within
+its connection a response must be taken as the answer to the outstanding request.
+One practical detail matters for correctness: short Ethernet frames are padded to
+the minimum frame size, and the capture library presented that padding as TCP
+payload. Guardian takes the payload length from the IP total length instead.
+
+\subsection{Authorization Policy}
+Each request is evaluated in four stages: source, frame, value and baseline. A
+rule can only raise the decision, in the order ALLOW, ALERT, BLOCK, so a later
+rule can never excuse an earlier finding. Table~\ref{tab:rules} lists the rules.
+
+Listing~\ref{lst:policy} gives the order in which they are applied.
+\begin{lstlisting}[float,floatplacement=t,caption={Guardian authorization decision for one request.},label={lst:policy},basicstyle=\footnotesize\ttfamily]
+# flag(D, rule): log the rule; raise
+#   the decision to D if D is higher.
+#   ALLOW < ALERT < BLOCK
+
+evaluate(req):
+  d = ALLOW
+  # 1. Source
+  if src not allowlisted:
+    flag(BLOCK, SRC_NOT_ALLOWLISTED)
+  else:
+    if MAC differs from config:
+      flag(BLOCK, MAC_MISMATCH)
+    if action not allowed for src:
+      flag(BLOCK,
+      ACTION_NOT_PERMITTED_FOR_SOURCE)
+  # 2. Frame
+  if malformed or unknown FC:
+    flag(BLOCK, PROTOCOL_ANOMALY)
+  if unit id not expected:
+    flag(ALERT, UNEXPECTED_UNIT_ID)
+  # 3. Value (writes only)
+  for each written point p:
+    if p is read-only:
+      flag(BLOCK,
+        WRITE_TO_READ_ONLY_POINT)
+    elif value outside p's range:
+      flag(BLOCK,      # ALERT if src
+        VALUE_OUT_OF_RANGE)  # is authorized
+  # 4. Baseline (authorized hosts only)
+  if request shape not in baseline:
+    flag(ALERT, BASELINE_DEVIATION)
+  return d
+\end{lstlisting}
+
+\begin{table*}[t]
+\caption{Detection Rules}
+\label{tab:rules}
+\centering
+\begin{tabular}{@{}llp{9.2cm}l@{}}
+\toprule
+Stage & Rule & Fires when & Decision \\
+\midrule
+Source & \texttt{SRC\_NOT\_ALLOWLISTED} & the source address is not configured (reads may be configured to alert only) & BLOCK \\
+Source & \texttt{MAC\_MISMATCH} & a configured address appears with a different MAC (passive modes) & BLOCK \\
+Source & \texttt{ACTION\_NOT\_PERMITTED\_FOR\_SOURCE} & the read, write or configuration class is not permitted for that host & BLOCK \\
+Frame & \texttt{PROTOCOL\_ANOMALY} & the frame is malformed or the function is unrecognized & BLOCK \\
+Frame & \texttt{UNEXPECTED\_UNIT\_ID} & the unit identifier is not expected & ALERT \\
+Value & \texttt{WRITE\_TO\_READ\_ONLY\_POINT} & a write targets a computed point such as \pt{MW0} or \pt{M6} & BLOCK \\
+Value & \texttt{VALUE\_OUT\_OF\_RANGE} & a written value is outside a protected point's range (ALERT for authorized hosts) & BLOCK / ALERT \\
+Baseline & \texttt{BASELINE\_DEVIATION} & an authorized host sends a request shape absent from the baseline & ALERT \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Three configuration choices follow from the process. First, trust is attached to
+named hosts, never to address proximity. Second, the bypass \pt{M4} has an allowed
+range of zero only, so an unauthorized write is named as a bypass attempt in
+addition to coming from an unknown source. An authorized operator may legitimately
+set the bypass for maintenance, which raises an ALERT rather than being refused.
+Third, function code 90 is classified per host and per sub-code, so that the HMI's
+0x74 poll is treated as a read while other sub-codes from the HMI remain
+configuration actions. The authorized laptop was granted the configuration
+permission as a whole, for the reason described in Section~\ref{sec:lessons}.
+
+\subsection{Tamper-Evident Evidence Log}
+Every notable request, PLC response and Guardian action is written as one JSON
+object per line, flushed to disk before processing continues. Record $i$ carries
+the digest of its predecessor and its own digest
+\begin{equation}
+h_i = \mathrm{SHA256}\bigl(h_{i-1} \,\|\, J(r_i)\bigr),
+\end{equation}
+where $J(r_i)$ is the canonical JSON encoding of the record without its digest and
+$h_0$ is a string of zeros. Each session begins with a record holding the
+configuration digest and, for offline analysis, the digest of the capture file.
+The \texttt{verify} command recomputes the chain and reports the first bad record.
+In testing, editing one field of a copied log produced a content mismatch at that
+record. The log is tamper \emph{evident}, not tamper proof: someone with write
+access could rebuild the entire chain. Recording the final digest outside the
+Guardian host, for example in case notes or this report, closes that gap. An
+operating system lock on a side file prevents two Guardian processes from
+appending to the same log, which would otherwise split the chain.
+
+Listing~\ref{lst:record} shows two records from a live test: the detection of an
+unauthorized web connection and the action it triggered. Digests are shortened for
+printing.
+
+\begin{lstlisting}[float,floatplacement=t,caption={Two linked evidence records from a live test (fields abridged).},label={lst:record}]
+{"seq": 208, "record": "REQUEST", "sensor": "http_watch",
+ "ts_utc": "2026-11-10T03:24:13.047370Z",
+ "src_ip": "192.168.8.99", "dst_ip": "192.168.8.10", "dst_port": 80,
+ "event_type": "UNAUTHORIZED_HTTP_ACCESS", "decision": "BLOCK",
+ "rules": ["SRC_NOT_ALLOWLISTED_HTTP"], "action": "OBSERVED",
+ "hash": "11d2329bd0e201d7..."}
+
+{"seq": 210, "record": "ACTIVE_RESPONSE", "trigger_seq": 208,
+ "ts_utc": "2026-11-10T03:24:13.108069Z",
+ "lockout_coil": 7, "plc_ip": "192.168.8.11", "unit": 255,
+ "outcome": "SUCCEEDED",
+ "hash": "376550583091b6db..."}
+\end{lstlisting}
+
+\subsection{Active Response: PLC-Assisted Lockout}
+A mirror port cannot drop traffic: by the time Guardian receives its copy, the
+switch has already forwarded the original. The TL-SG105E also offers no SNMP or
+scriptable interface that would let Guardian disable the attacker's port. However,
+the Guardian host can open its own Modbus session to the PLC. The team therefore
+added a lockout bit, \pt{M7}, to the PLC program (Figure~\ref{fig:ladder}). When a
+BLOCK verdict comes from a trusted sensor, Guardian writes that bit with function
+code 5. The ladder logic then halts filling even though the attacker's write
+remains in effect. This is a reactive compensating control and is not equivalent
+to prevention.
+
+Because this feature makes a monitoring tool write to a live controller, it has
+several guards. It is off unless enabled. It reports success only when the PLC's
+reply echoes the request correctly. It fires only for traffic addressed to the
+PLC, or for HTTP records produced by the HTTP watch for the configured HMI. A
+cooldown, set to 5~s, limits repeated writes, and a lock serializes the two sensor
+threads. Every attempt, success, failure or suppression, is logged. Clearing the
+lockout is a deliberate operator action, and an authorized write of zero to
+\pt{M7} raises an ALERT.
+
+Listing~\ref{lst:lockout} summarizes these guards.
+
+\begin{lstlisting}[float,floatplacement=t,caption={Active-response lockout and its guards.},label={lst:lockout},basicstyle=\footnotesize\ttfamily]
+on_verdict(v):
+  if not enabled: return  # default off
+  if v.decision != BLOCK: return
+  if v.sensor not trusted: return
+  with lock:      # serialize sensors
+    if now - last < 5 s:   # cooldown
+      log(SUPPRESSED); return
+    reply = FC5 write %M7 = ON
+    last = now
+    if reply echoes request:
+      log(SUCCEEDED)
+    else:
+      log(FAILED)     # e.g. timeout
+
+# trusted = Modbus sent to the PLC,
+#   or http_watch on the HMI port.
+# Clearing %M7 is a manual operator
+#   step and raises an ALERT.
+\end{lstlisting}
+
+\subsection{HTTP Coverage}
+The HMI web server is a second route to the process that a Modbus monitor cannot
+interpret. Guardian addresses it in two ways. The \emph{HTTP watch} passively
+observes new TCP connections to the HMI web port. A connection from a host that is
+not allowlisted, or from a listed address with the wrong MAC, creates a BLOCK
+record that can trigger the lockout. It rate limits records per source so that a
+connection flood does not flood the log. The \emph{HTTP gate} is an inline TCP
+relay that accepts or refuses a connection according to the source host's write
+permission. Neither component parses HTTP requests, so neither can permit an
+authorized user to read while refusing a write.
+
+\subsection{Inline Modbus Proxy}
+The proxy accepts client connections, evaluates each frame and either forwards it
+or answers with Modbus exception 01 (or resets the connection). Changing the
+configuration between monitor and block takes effect without a restart, which was
+intended for a two-iteration demonstration. Blocking is effective only if the PLC
+can be reached solely through the proxy, which requires a second network interface
+and recabling. The design is fail closed: if Guardian stops, the PLC is
+unreachable. This topology was not built on the testbed.
+
+\subsection{Forensic Reporting, Baseline and Control Panel}
+The \texttt{forensics} command turns a capture into a report with an evidence
+table (file digest, time span, configuration digest and log chain digest), a
+summary, the hosts and MAC addresses observed, findings for each unauthorized
+source including whether the PLC \emph{accepted} each attempted change, a
+timeline and a list of authorized changes. The \texttt{baseline} command records,
+for each host, its function codes, request shapes, written value ranges and
+polling rate. A local web control panel provides a simulated demonstration, lab
+monitoring, capture analysis and log verification. It adds no detection logic of
+its own, and results from its simulation are not used as evidence in this report.
+
+% =====================================================================
+\section{Experiments and Results}
+\label{sec:results}
+
+Table~\ref{tab:plan} maps the experiments in this report, which follow the
+repository folders EXP\_1 to EXP\_4, to the four experiments promised in the
+project proposal.
+
+\begin{table}[t]
+\caption{Experiments and Proposal Coverage}
+\label{tab:plan}
+\centering
+\begin{tabular}{@{}p{3.9cm}p{4.1cm}@{}}
+\toprule
+This report & Proposal experiment \\
+\midrule
+A. Baseline & Normal PLC traffic \\
+B. EXP\_1 reconnaissance & Unauthorized change (preparation) \\
+C. Exposed web service & Unauthorized change \\
+D. EXP\_2 Modbus write & Unauthorized and authorized change \\
+E. EXP\_3 discovery & Unauthorized access \\
+F. EXP\_4 detection and response & Detection, logging and blocking \\
+G. Forensic reconstruction & Forensic investigation \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Baseline Network Traffic Analysis}
+The baseline capture (\ev{Port_Mirroring_Baseline.pcapng}, 1{,}066 frames,
+21.6~s) contains one Modbus client, the HMI. It repeats a three request cycle
+every 250~ms (median): function code 1 reading coils 2--5, function code 90
+sub-code 0x74, and function code 3 reading registers 0--1, all with unit
+identifier 255 and transaction identifier 0. There are 261 requests, 87 of each
+type, about 12.1 requests per second; 260 responses were captured, with no
+exceptions and no writes. The bypass stayed clear, and the level rose from 35 to
+80 and held there (Figure~\ref{fig:baseline}), which is the intended behavior.
+Table~\ref{tab:baseline} summarizes the profile that Guardian learned. All 261
+requests received ALLOW.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{images/baseline_level.png}
+  \caption{Normal operation: the level rises to 80 and the interlock holds it.}
+  \label{fig:baseline}
+\end{figure}
+
+\begin{table}[t]
+\caption{Baseline Profile of the HMI}
+\label{tab:baseline}
+\centering
+\begin{tabular}{@{}llrp{2.6cm}@{}}
+\toprule
+Function & Request shape & Count & Purpose \\
+\midrule
+FC1 & coil 2, quantity 4 & 87 & process bits \\
+FC90 & sub-code 0x74 & 87 & status poll (meaning unverified) \\
+FC3 & register 0, quantity 2 & 87 & tank level, \pt{MW1} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Normal operation also includes operator actions, which appear as function code 15
+writes from the HMI, for example 24 such writes to the start and reset bits in the
+EXP\_2 capture. The polled coil range also differed between captures (four to six
+coils) as the HMI project was revised. A baseline is therefore specific to a
+version of the HMI project and must be relearned after changes.
+
+\subsection{EXP\_1: Network Reconnaissance}
+Reconnaissance from \texttt{.99} is preserved in \ev{Experiment3_capture.pcapng}
+(an earlier experiment numbering; 1{,}857 frames, about 183~s). Between 01:33:04
+and 01:35:02~UTC on October 22, 2026 (frames 148--1029), the attacker sent TCP
+connection requests to 177 distinct ports on the HMI. The HMI answered with
+SYN-ACK from ports 80 and 502. The HTTP server on port 80 became the target of
+the next stage. That the HMI itself listens on port 502 is a further exposure that
+this project did not investigate.
+
+The PLC was probed during the discovery test described in EXP\_3. There,
+single connection attempts to common industrial protocol ports (102, 789, 1911,
+2404, 4840, 20000 and 44818) returned no application data, while port 502
+accepted connections. The Guardian version of that period inspected only Modbus TCP
+and therefore produced no alert for the HMI scan. General port scan detection is
+still not a Guardian feature: the later HTTP watch reacts only to connections to
+the HMI web port.
+
+The repository also holds saved output of the current EXP\_1 command,
+\texttt{nmap -sT -Pn -n -p 80,443,502,44818,8080 --open}, run with Nmap~7.993
+against both devices~\cite{controlshield-repo}. The runs date from November~16
+and~23, 2026 (local time), after the captures analyzed in this report, so none of
+those captures records them. All eight completed runs saved under EXP\_1 gave the
+same port states. On the HMI, ports 80 and 502 were open and ports 443, 8080 and
+44818 refused the connection. On the PLC, port 502 was open and the other four
+ports were reported as filtered, meaning that Nmap received no response. The
+output warns that some closed ports may be reported this way. In the November~9
+discovery capture the PLC had answered a connection attempt on port 44818 with a
+reset (frame 65), so these results alone do not show that a firewall is present.
+A ninth run, saved with the EXP\_2 results, found the same open ports but
+reported HMI ports 443 and 44818 as filtered.
+
+\subsection{Exposed Services Exploitation}
+In the same capture the attacker browsed the HMI diagnostic pages. The web
+interface listed five variables with their access rights: an encoder bit and a
+tank level marked read only, and \texttt{MAINT\_BYPASS}, a reset button and a
+start button marked read and write. The attacker needed no knowledge of the PLC
+program; the HMI named the vulnerable variable.
+
+At 01:35:12~UTC the attacker sent \texttt{POST /services/variable/hmi/1} with the
+body \texttt{action=change\&newVal=1} (frame 1549). The request carried no
+authorization header, and the HMI answered with HTTP 200 (frame 1559). Subsequent
+value reads show \texttt{MAINT\_BYPASS} equal to 1 and the tank level, previously
+held at 80, rising to 132 before the fill cycle ended
+(Figure~\ref{fig:webportal}).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{images/webportal_level.png}
+  \caption{Values reported by the HMI web interface before and after the
+  unauthenticated POST. The level leaves the 80 setpoint once the bypass is set.}
+  \label{fig:webportal}
+\end{figure}
+
+This is the most significant finding about monitoring coverage. A Modbus-only
+monitor cannot see the attacker's request, because it is HTTP traffic to the HMI.
+Any resulting change reaches the PLC through the HMI, an authorized host, so a
+source allowlist at the PLC would attribute it to the HMI rather than to the
+attacker. The capture itself does not contain the HMI-to-PLC Modbus session:
+the only PLC frames in it are four UDP broadcasts. It therefore shows the web
+write and its effect as reported by the HMI, but it cannot show what the HMI sent
+to the PLC. A capture that mirrors both the HMI and PLC ports during this attack
+would close that gap. Attribution of a web-originated change requires evidence
+from the HMI side of the network.
+
+\subsection{EXP\_2: Modbus TCP Attack}
+In the greybox attack the lab client reads coil 4, writes it to 1 with function
+code 5 using unit identifier 1, and reads it back. The attacker's three requests
+are visibly different from the HMI's traffic: a different source, a different
+unit identifier and a write to the bypass.
+
+Listing~\ref{lst:exp2frame} shows the write as it appears on the wire. The
+MBAP header fields are those described in Section~\ref{sec:modbus}, and the
+PLC's response echoes the request, which is how a Modbus server acknowledges
+a successful single-coil write.
+\begin{lstlisting} [float,floatplacement=t,caption={EXP\_2 bypass write on the wire: FC5 to coil 4 (\pt{M4}), value ON.},label={lst:exp2frame},basicstyle=\footnotesize\ttfamily]
+Request  .99 -> .11:502  (set %M4 = ON)
+00 01   transaction id
+00 00   protocol id (0 = Modbus)
+00 06   length (6 bytes follow)
+01      unit id
+05      FC5, write single coil
+00 04   address: coil 4 (%M4 bypass)
+FF 00   value: ON (00 00 = OFF)
+
+Response .11 -> .99  (echo = accepted)
+00 01 00 00 00 06 01 05 00 04 FF 00
+\end{lstlisting}
+
+In \ev{exp2_m4_flip_m6_overload_2026-11-02.pcapng} the write is frame 3255, at
+102.81~s, with the level at 59 and filling. The PLC accepted it. The level passed
+100 at 111.16~s (frame 3520), 8.35~s later, and \pt{M6} was observed set at
+111.40~s (frame 3525), 8.59~s after the attack. The level reached 152
+(Figure~\ref{fig:exp2}). Guardian's offline analysis flagged all three attacker
+requests; the write fired both \texttt{SRC\_NOT\_ALLOWLISTED} and
+\texttt{VALUE\_OUT\_OF\_RANGE}. All 1{,}528 HMI requests, including its 24 writes,
+received ALLOW.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.88\textwidth]{images/exp2_level.png}
+  \caption{EXP\_2 on hardware without any response. The bypass write at frame
+  3255 is followed by overload. Earlier cycles are normal operator activity.}
+  \label{fig:exp2}
+\end{figure*}
+
+A repeat with the monitor active but without active response
+(\ev{exp3_no_inline_baseline_2026-11-04.pcapng}) confirms that detection on a
+mirror port does not protect the process. The write (frame 746) was issued while
+the level was held at 80; the PLC accepted it, the level exceeded 100 about
+4.4~s later and reached 125.
+
+\emph{Authorized changes.} The HMI's start and reset writes were classified as
+authorized changes and allowed. In a bench replay, a bypass write from the HMI was
+forwarded with an ALERT, which is the intended treatment of maintenance. We did
+not capture an operator deliberately setting the bypass on the physical testbed.
+
+\subsection{EXP\_3: Blackbox Discovery and Fingerprinting}
+The discovery script was given only the PLC address. It scans common industrial
+ports, requests Modbus device identification, reads coils and registers, and
+guesses signal behavior from repeated samples. It issues no writes. In
+\ev{2026-11-09_blackbox_discovery.pcapng} the attacker sent 1{,}681 Modbus
+requests within 9.6~s: one device identification request and 420 requests each of
+function codes 1, 2, 3 and 4 (addresses 0--19, 21 samples each). None was a
+write, and the capture holds no exception responses.
+
+The device identification reply disclosed the vendor (\texttt{Schneider
+Electric}), product code (\texttt{TM221CE24T}) and revision (\texttt{V1.0}) to
+the unauthenticated client. With the product code, an attacker can look up the
+programming software, address conventions and published weaknesses of the exact
+controller family. Enumeration then exposed the live state of the coils and
+registers in the sampled range.
+
+To compare what the script infers with Table~\ref{tab:map}, we used nine console
+reports from later runs against the PLC on November~16 and~23, 2026 (local
+time)~\cite{controlshield-repo}; they are not output from the capture above.
+Eight runs completed and one was interrupted during behavioral sampling. All
+eight completed runs found only port 502 open among the industrial ports tried,
+received the same vendor, product code and revision, and listed all 20 sampled
+addresses as live in each of the four Modbus data spaces. An answered address
+therefore did not show that the PLC program used it. In five runs no sampled
+value changed. In the other three, holding register 0 was classified as a likely
+analog process variable, which agrees with the tank level, \pt{MW0}. Coil 3
+(stop) changed in two of them and was correlated with that register
+($r = 0.78$ and $1.0$). Coil 2 (start) and coil 5 (reset) each changed in one
+run. The script labeled all three coils as likely status or alarm bits, so it did
+not recognize start and reset as operator controls. No report showed a change in
+coil 4, 6 or 7, so behavior did not single out the maintenance bypass \pt{M4}.
+Every completed run also proposed a packed 32-bit float in registers 0 and 1,
+with displayed sample values of 0.0. Register 0 holds the tank level as a single
+register value, so we treat this suggestion as a false positive.
+
+Listing~\ref{lst:classify} shows why: a label depends only on how a value
+moved during the 20 samples (about 6~s), so a bypass that nobody touched reads
+as static, operator buttons read as status bits, and any pair of registers can
+be proposed as a float.
+\begin{lstlisting}[float,floatplacement=t,caption={EXP\_3 behavioral classifier (simplified).},label={lst:classify},basicstyle=\footnotesize\ttfamily]
+classify_bool(v):   # coils, inputs
+  if all v equal:  "static"
+  else:            "status/alarm bit"
+
+classify_num(v):    # registers
+  if constant:     "config/setpoint"
+  if smooth drift: "analog variable"
+  ...              # other shapes
+
+for each pair (a, b):
+  if |corr(a,b)| >= 0.7:
+    report "correlated"
+for each register pair (r, r+1):
+  if bytes form a plausible float:
+    report "float candidate"
+\end{lstlisting}
+
+Guardian gave all 1{,}681 requests a BLOCK decision. Because reads from unknown
+hosts are configured to block, the first of them, the identification request,
+triggered the lockout; the live log records the successful write 32~ms after that
+request's timestamp. The cooldown then did its main job: of 1{,}681 triggers from
+the sweep, 4 produced a PLC write and 1{,}677 were suppressed
+(Figure~\ref{fig:blackbox}). The sweep also read coil 7 repeatedly and so observed
+the lockout bit change during the scan, without any information about its
+purpose.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{images/blackbox_cooldown.png}
+  \caption{Requests from the discovery sweep and three of the four lockout writes
+  it triggered. The third appears just after the last request; the fourth,
+  5.5~s after it, is not shown. Both act on queued requests.}
+  \label{fig:blackbox}
+\end{figure}
+
+The same data expose a performance limit. The last request of the sweep is
+timestamped 03:33:16.4~UTC, but Guardian was still acting on sweep requests until
+about 03:33:22.8. The gap between a request's timestamp and Guardian's handling of
+it grew from 32~ms at the start to a maximum of 6.4~s. The last two lockout
+writes were issued after the attack traffic had stopped, about 0.5~s and 5.5~s
+after its final request. At roughly 175 attacker requests
+per second, plus normal polling, the live pipeline could not keep up. A likely
+contributor is that every BLOCK produces two log records, each forced to disk, but
+this was not profiled. The first response is unaffected by such a backlog, but an
+attacker who sends a burst of harmless looking unauthorized requests before the
+damaging write could delay a \emph{new} response once the cooldown expires or the
+lockout is cleared.
+
+Guardian's hash-chained event logs from November~16 and~23, 2026 (local time),
+which are not packet captures, record parts of the later Nmap and discovery runs
+described above. They show connections from \texttt{.99} to HMI port 80 within
+4~s of the start of five of the nine Nmap scans. They also show six complete
+discovery sweeps of 1{,}681 requests, with no writes from \texttt{.99} during
+them. The logs do not store returned values, so they cannot confirm the script's
+signal classifications.
+
+\subsection{EXP\_4: Intrusion Prevention and Mitigation}
+
+\subsubsection{Modbus-Triggered Lockout}
+\ev{exp3_active_response_success_2026-11-04.pcapng} records the attack with active
+response armed (Table~\ref{tab:lockout}). The tank was filling. The attacker's
+first request, a read of coil 4 (frame 87), received a BLOCK verdict and triggered
+the response. The attacker's bypass write followed (frame 94), and Guardian's
+write of \pt{M7} appeared at frame 105, 5.7~ms after the malicious write and
+18.0~ms after the triggering read. The live log shows that the later attacker
+requests were suppressed by the cooldown. Because the lockout was triggered by the
+preceding read, the 5.7~ms figure should not be quoted as a write-to-response
+latency. An attacker who sends the write first would be answered later, and we did
+not measure that case.
+
+\begin{table}[t]
+\caption{Modbus Lockout Timeline (Capture Time)}
+\label{tab:lockout}
+\centering
+\begin{tabular}{@{}rrp{5.2cm}@{}}
+\toprule
+Frame & Time (s) & Event \\
+\midrule
+83 & 2.529 & Level reads 50, still filling \\
+87 & 2.578 & Attacker read of coil 4 (trigger) \\
+94 & 2.590 & Attacker writes \pt{M4}=1; PLC accepts \\
+105 & 2.596 & Guardian writes \pt{M7}=1 \\
+115 & 2.759 & HMI poll shows \pt{M7} set \\
+325 & 9.549 & Level still 50 at end of capture \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The level did not pass 50 for the rest of the capture, although \pt{M4} remained
+set (Figure~\ref{fig:lockout}). This matches Rung0: the lockout contact opens the
+rung irrespective of the bypass. The comparison run without a response ended at
+125. The two runs started from different levels (50 filling and 80 held), so they
+show the qualitative effect of the control rather than a matched trial. The
+success capture also ends about 7~s after the attack, and the evidence supports
+only that the level was held during that window. Each condition was run once.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{images/lockout_compare.png}
+  \caption{Tank level after the bypass write with and without the PLC-assisted
+  lockout. The traces come from separate runs with different starting states.}
+  \label{fig:lockout}
+\end{figure}
+
+\subsubsection{HTTP-Triggered Lockout}
+In \ev{2026-11-09_port80_ips_live.pcapng} the attacker opened six connections to
+the HMI web port within about 1.05~s. The first SYN is frame 339. Guardian's
+lockout write is frame 349, 53.6~ms later, and the PLC acknowledged it 3.4~ms
+after that (frame 351). The HMI poll showed \pt{M7} set at frame 360. The first
+HTTP request line from the attacker appears at frame 369, so in this run the PLC
+was locked out before the first request was sent. That ordering is a property of
+this browser's timing, not a guarantee: the connection itself was never
+interrupted, and a script could send its request immediately after the handshake.
+The HTTP watch logged one record for the burst and noted five suppressed attempts
+(Listing~\ref{lst:record}). The live log for that session also shows one failed
+lockout attempt, a timeout, which the team traced to the Guardian host's own IP
+address being misconfigured while the switch settings were being edited.
+
+An offline replay of this capture with the Modbus analyzer reports no unauthorized
+activity, because the attacker sent no Modbus. Offline forensic analysis therefore
+does not yet cover the web route; the live log and the packet capture are the
+evidence for it.
+
+\subsubsection{Inline Enforcement on the Bench}
+The Modbus proxy was tested on one computer with a mock PLC, using HMI requests
+taken from a real capture and constructed attacker requests, with two loopback
+addresses standing in for the two hosts. The first version blocked the HMI's own
+function code 90 poll and allowed an HMI write to the computed tank level. After
+the corrections of Section~\ref{sec:lessons} and with protected points enabled,
+the HMI poll and start command were forwarded, an HMI bypass was forwarded with an
+ALERT, and the attacker's writes, as well as writes to \pt{MW0}, were refused.
+The mock PLC does not implement function code 90, so the bench result shows only
+that Guardian forwarded that request.
+
+The HTTP gate passed tests against a stand-in HMI after three rounds of code
+review. When the attacker addressed the real HMI directly during live testing
+(\ev{2026-11-09_port80_test.pcapng}), the gate was simply not in the path and the
+requests, including repeated reads of the HMI's variable values, reached the HMI.
+No inline control was demonstrated on the physical testbed, and the proposal's
+goal of blocking unauthorized traffic ``where feasible'' was therefore met only on
+the bench.
+
+\subsubsection{Detection Summary}
+Table~\ref{tab:detect} gives the results of re-running the offline analyzer over
+nine captures with a single configuration, in which the Guardian host's MAC
+address is set to the value on the wire in those captures.
+
+\begin{table*}[t]
+\caption{Offline Policy Results With One Configuration}
+\label{tab:detect}
+\centering
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Capture & Modbus requests & From attacker & Attacker BLOCK & Legitimate BLOCK & ALERT \\
+\midrule
+\ev{Port_Mirroring_Baseline} & 261 & 0 & 0 & 0 & 0 \\
+\ev{Port_mirroring_test_3} & 150 & 0 & 0 & 0 & 0 \\
+\ev{exp2_m4_flip_m6_overload_2026-11-02} & 1{,}531 & 3 & 3 & 0 & 0 \\
+\ev{exp3_no_inline_baseline_2026-11-04} & 463 & 3 & 3 & 0 & 0 \\
+\ev{exp3_active_response_success_2026-11-04} & 122 & 3 & 3 & 0 & 0 \\
+\ev{mixed_hmi_attacker_2026-11-02} & 394 & 3 & 3 & 0 & 0 \\
+\ev{2026-11-09_blackbox_discovery} & 5{,}205 & 1{,}681 & 1{,}681 & 0 & 1 \\
+\ev{2026-11-09_port80_ips_live} & 172 & 0 & 0 & 0 & 0 \\
+\ev{2026-11-09_port80_test} & 286 & 0 & 0 & 0 & 0 \\
+\midrule
+Total & 8{,}584 & 1{,}693 & 1{,}693 & 0 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+All 1{,}693 attacker requests were blocked by the policy and none of the 6{,}891
+other requests was. The single ALERT is an intended one: the authorized Guardian
+host clearing the lockout bit. These numbers need three qualifications. First,
+the attacker is by construction not on the allowlist, so the result shows that
+the policy is implemented correctly, not that Guardian can recognize a skilled
+attacker. Second, the configuration was tuned using traffic from this same
+testbed, including some of these captures, so the false block count is not a blind
+evaluation. Third, the attacker's web requests in the last two captures are
+outside the scope of the Modbus analyzer and are not counted.
+
+\subsection{Forensic Reconstruction}
+The proposal's final experiment asks whether the events in a mixed capture can be
+reconstructed. \ev{mixed_hmi_attacker_2026-11-02.pcapng} (2{,}047 frames,
+23.3~s) contains HMI polling and an HMI write, requests from the Guardian host and
+the attack. Table~\ref{tab:timeline} shows the reconstructed timeline.
+
+\begin{table}[t]
+\caption{Reconstructed Timeline of the Mixed Capture}
+\label{tab:timeline}
+\centering
+\begin{tabular}{@{}rrp{5.1cm}@{}}
+\toprule
+Frame & Time (s) & Finding \\
+\midrule
+9 & 0.055 & HMI polling, authorized \\
+394--398 & 4.552 &\texttt{.99}: read coil 4, write 1, read back \\
+396 & 4.556 & \pt{M4}=1 from \texttt{.99}, accepted by PLC; level 45 \\
+1404 & 15.906 & Level exceeds 100 \\
+1751 & 19.906 & Level reaches 120 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The report identifies the attacker's IP and MAC address, the changed point, the
+value, the PLC's acknowledgement and the surrounding authorized activity. It also
+illustrates two limits of attribution. The attacker's MAC address is identical to
+that of the authorized laptop, so the MAC does not identify the machine; and an
+acknowledged write proves only that the PLC accepted it, so the process effect had
+to be corroborated from the later level readings.
+
+The first report generated from this capture also flagged 109 reads from the
+Guardian host as \texttt{SPOOFED\_SOURCE}. These were false positives. The
+configuration still listed the MAC address of an adapter that had been replaced.
+After correction the same capture yields only the three attacker detections. The
+episode shows why every forensic report records the digest of the configuration
+that produced it: the same packets can yield different conclusions under
+different settings. The analysis was performed by the people who ran the attack,
+not blind.
+
+Network evidence has a further limit. In
+\ev{Port_mirroring_test_3.pcapng} the bypass bit changed state six times (frames
+3, 147, 236, 291, 339 and 394) although no host sent a Modbus write. We could not
+determine the cause from packets alone; a local source, such as a physical input
+or program action, is the best supported explanation. A network monitor cannot
+attribute a change that never crosses the monitored network, so network forensics
+must be paired with controller-side records.
+
+% =====================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Objectives Revisited}
+Table~\ref{tab:obj} compares the results with the security objectives.
+
+\begin{table}[t]
+\caption{Assessment Against Security Objectives}
+\label{tab:obj}
+\centering
+\begin{tabular}{@{}p{2.2cm}p{5.8cm}@{}}
+\toprule
+Objective & Assessment \\
+\midrule
+Detect & Met for Modbus from unlisted hosts. Web: connection level only. \\
+Distinguish & Met by host and action class; maintenance bypass alerts. \\
+Preserve & Met: hash chain and capture digests; tamper evident only. \\
+Attribute & Met for direct Modbus by IP; not through the HMI or for local changes. \\
+Prevent or limit & Prevention on bench only; effect limited on hardware by reactive lockout. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The Response Can Be Turned Against the Process}
+The lockout halts filling, and several events can trigger it: any BLOCK-worthy
+Modbus request to the PLC, including a single read from an unlisted host, and any
+unlisted connection to the HMI web port. An attacker who cannot change a value can
+therefore still stop the process, and a connection attempt with a forged source
+address may be enough on the web side. A false positive has the same effect, as
+happened twice during testing. In our simulated tank, stopping the fill is the
+safe state. In a real water system stopping a pump may itself be hazardous. An
+active response must therefore be designed with the process owner: the safe state
+must be defined for the specific process, triggers should be limited to actions
+that justify intervention, such as writes to protected points, and independent
+safety interlocks must never depend on a security monitor.
+
+\subsection{Lessons Learned During Development}
+\label{sec:lessons}
+\textbf{Allowlists must be built from observed traffic.} The first version of
+Guardian flagged all 150 requests in a capture of normal operation: unit
+identifier 255 was not expected, and the HMI's function code 90 poll was treated
+as configuration. In block mode this would have disabled the HMI. Per-host
+sub-code rules and the correct unit identifiers reduced the count to zero.
+
+\textbf{Arming an actuator changes the cost of a false positive.} On the first
+live run of the active response, routine traffic from the authorized laptop
+triggered the lockout within seconds. Its list of function code 90 sub-codes was
+incomplete, an error that had been harmless while Guardian only logged. After the
+list was completed, a previously unseen sub-code caused a second false lockout
+minutes later. Enumerating sub-codes was not sustainable for a host running
+engineering sessions, so that host was granted configuration permission. This
+removes the false positives at the cost of trusting everything that laptop sends.
+
+\textbf{Silence is not evidence of safety.} After a recabling, the switch mirrored
+the wrong port, and for about 40 minutes captures contained only background
+traffic with no error from any tool. A second loss of the mirror configuration
+occurred later; the switch committed edits reliably only after port mirroring was
+disabled and re-enabled. A sensor should confirm that expected traffic, here the
+250~ms HMI poll, is still arriving.
+
+\textbf{Test the tools against known answers.} An early version read the classic
+capture format as raw bytes and reported no unauthorized activity, a silent false
+negative. Ethernet padding, described in Section~\ref{sec:design}, could likewise
+corrupt decoding. Shutdown handling also required several corrections so that an
+operator's second interrupt could not break the hash chain.
+
+\textbf{Review safety relevant code independently.} The first review of the active
+response found that it reported success without validating the PLC's reply. In a
+forensic log, that is a false statement that a protective action took place. Later
+reviews found similar fail-open paths in the HTTP gate. These were fixed before the
+corresponding claims were accepted.
+
+\subsection{Limitations}
+\begin{itemize}
+  \item Guardian was not inline on the hardware. Both live responses act after the
+        attacker's traffic has reached its destination.
+  \item Identity is network identity. An attacker who spoofs the IP and MAC
+        address of an authorized host, or who operates from a compromised
+        authorized host such as the HMI, passes the source rules.
+  \item The web route is covered only at connection level, and a change relayed by
+        the HMI appears at the PLC as HMI traffic.
+  \item Live processing fell seconds behind under a burst of requests.
+  \item Residual hardening items remain open in the active response, HTTP watch
+        and configuration validation. In particular, the reviewers noted that
+        the lockout coil number should be checked against the protected-point
+        list, since a mistyped value could make Guardian write the wrong coil.
+  \item The HTTP watch rate limit (10~s) is longer than the response cooldown
+        (5~s), so a repeat connection from one host inside that window produces
+        no new lockout.
+  \item The testbed is small, each hardware condition was run only a few times,
+        some captures lack complete ground truth notes, and the clock was not
+        always synchronized.
+  \item A capture cited in an early project record, an attacker-only direct Modbus
+        run, could not be located and is not used.
+\end{itemize}
+
+\subsection{Recommendations}
+The findings suggest defenses in layers. (1) Disable the HMI web server if it is
+not needed; otherwise require authentication and limit which hosts can reach it,
+and do not expose a bypass variable through it. (2) Do not implement a software
+bypass that defeats a process limit; use a physically controlled maintenance mode
+and keep an independent high-level interlock. (3) Segment the control network and
+restrict TCP ports 80 and 502 to the hosts that need them, consistent with
+NIST SP~800-82~\cite{nist80082}. (4) Where devices support it, use authenticated
+protocols such as Modbus/TCP Security~\cite{modbus-security}. (5) Monitor both
+the HMI and PLC links, so that changes through the HMI can be traced. (6) Retain
+controller-side logs in addition to network captures. (7) Where downtime permits,
+place enforcement inline, after deciding whether the process requires it to fail
+open or closed.
+
+\subsection{Scope and Ethics}
+All attacks were performed by the project team against its own equipment on an
+isolated laboratory network. The vulnerable bypass was introduced deliberately for
+the experiment, and the overload was a software state with no physical equipment
+at risk. The discovery test was limited to reads. The attack tooling in the
+repository is intended only for this testbed.
+
+% =====================================================================
 \section{Conclusion}
-The conclusion goes here.
+\label{sec:conclusion}
+ControlShield showed that an attacker with ordinary tools on the control network
+can identify the controller model without credentials and defeat the simulated
+tank's level limit in two ways: one Modbus write, or one HTTP request to the HMI
+that named the vulnerable variable itself. In both cases the effect followed
+because neither path authenticated the requester and the PLC logic trusted the
+bypass bit.
 
+PLC Guardian detected the unauthorized Modbus requests with a simple per-host
+policy, preserved the results in a verifiable log and reconstructed what each
+source did and whether the PLC accepted it. Passive detection alone did not
+protect the process. Adding one bit to the PLC program allowed a mirror-port
+monitor to hold the tank level during the observed window, with the lockout
+written tens of milliseconds after the triggering packet when the monitor was not
+loaded. The same work showed the limits of that approach: it is reactive, it can
+lag under load, it can be used to stop the process, and it does not see changes
+that bypass the monitored path.
 
+Future work, in order of value, is (1) building the inline topology for both
+Modbus and HTTP and repeating EXP\_4 with the attack stopped before the PLC, while
+measuring added latency to HMI traffic; (2) removing the processing backlog, for
+example by separating detection and response from log writing without weakening
+the evidence guarantee; (3) narrowing lockout triggers to match a defined safe
+state; (4) parsing the HMI's HTTP requests so reads and writes can be treated
+differently and analyzed offline; (5) anchoring the log digest on a separate host;
+(6) detecting address spoofing and rate anomalies; and (7) a full blackbox
+evaluation by someone who did not build the system, with blind forensic analysis.
 
-
-
-% if have a single appendix:
-
-% use appendices with more than one appendix
-% then use \section to start each appendix
-% starts a section numbered zero.)
-
-
+% =====================================================================
 \appendices
-\section{Proof of the First Zonklar Equation}
-Appendix one text goes here.
 
-\section{}
-Appendix two text goes here.
+\section{Running Procedures}
+\label{app:run}
+The commands below summarize the repository documentation~\cite{controlshield-repo}.
+Run attack steps only against the isolated laboratory equipment. The repository's
+per-experiment README files are the authoritative instructions.
 
+\subsection{Network and PLC Setup}
+\begin{enumerate}
+  \item Assign the static addresses of Table~\ref{tab:hosts} and connect the PLC to
+        switch port 2, HMI to 3, attacker to 4 and Guardian to 5.
+  \item Download the PLC project and the HMI project from the \texttt{ICS} folder.
+  \item In the switch's port mirroring page, set port 5 as the mirroring
+        (destination) port and enable ingress and egress mirroring on ports 2
+        and 3. After any edit, disable and re-enable port mirroring.
+  \item Before every session, confirm in Wireshark with the filter \texttt{mbtcp}
+        that the HMI poll is visible about every 250~ms.
+  \item Synchronize the Guardian host clock and record its status.
+\end{enumerate}
 
-% use section* for acknowledgment
-% \section*{Acknowledgment}
+\subsection{Installing and Configuring PLC Guardian}
+Install Python 3.10 or later, Scapy, and on Windows the Npcap driver. In
+\path{PLC_Guardian/guardian/config.json} set the PLC address, each authorized
+host with its MAC address and permissions, the protected points, and the active
+response and HTTP watch options. Verify the MAC address of the adapter actually in
+use. Leave the active response disabled until a monitoring run with normal traffic
+shows no BLOCK decisions from legitimate hosts.
 
+\subsection{Capturing and Preserving Traffic}
+\begin{lstlisting}
+dumpcap -i "<mirror interface>" -a duration:60 -w <new file>.pcapng
+Get-FileHash .\<new file>.pcapng -Algorithm SHA256
+\end{lstlisting}
+Never capture over an existing file. Record the digest, date, operator and
+scenario, and keep a run sheet of who did what and when.
 
-The authors would like to thank...
+\subsection{Running and Analyzing}
+From \path{PLC_Guardian/guardian}:
+\begin{lstlisting}
+python guardian.py monitor --iface "<mirror interface>"
+python guardian.py analyze <capture>.pcapng
+python guardian.py baseline <clean>.pcapng -o baseline.json
+python guardian.py forensics <capture>.pcapng -o <report folder>
+python guardian.py verify <log>.jsonl
+python guardian.py export <log>.jsonl events.csv
+python gui.py
+\end{lstlisting}
+The last command starts the local control panel, which needs Node.js on first run.
 
+\subsection{Reproducing the Experiments}
+For EXP\_1, run from the repository's \texttt{EXP\_1} folder:
+\begin{lstlisting}
+nmap -sT -Pn -n -p 80,443,502,44818,8080 --open
+     192.168.8.10 192.168.8.11 -oA <results prefix>
+\end{lstlisting}
+For EXP\_2 (the command is wrapped for printing):
+\begin{lstlisting}
+python scripts/plc_lab_client.py 192.168.8.11 --mode write-coil
+       --coil 4 --value 1 --confirm-simulation-only
+\end{lstlisting}
+Afterward restore the bypass with \texttt{--value 0}, confirm it on the HMI and use
+the normal reset. For EXP\_3, with the pinned pymodbus 3.7.4:
+\begin{lstlisting}
+python -u scripts/plc_discovery.py --host 192.168.8.11 --port 502
+\end{lstlisting}
+For EXP\_4, run the monitor with active response enabled, confirm \pt{M7} is
+clear, repeat EXP\_2 from the attacker host, and clear \pt{M7} from the authorized
+Guardian host only after confirming the process state.
 
-\ifCLASSOPTIONcaptionsoff
-  \newpage
-\fi
+\subsection{Verifying This Report's Numbers}
+Useful Wireshark display filters are \texttt{mbtcp} for all Modbus traffic,
+\texttt{modbus.func\_code == 5 || modbus.func\_code == 15} for coil writes,
+\texttt{ip.src == 192.168.8.99} for attacker traffic and
+\texttt{http.request.method == "POST"} for the web write.
 
+\section{Evidence Inventory}
+\label{app:evidence}
+Table~\ref{tab:hashes} lists the captures cited in this report. The digests were
+recomputed while the report was prepared. Offline results in
+Table~\ref{tab:detect} used a configuration file whose SHA-256 digest begins
+\texttt{07f00533a4500acc}. The live log of the November 9 session verified intact
+with 5{,}327 records and a final chain digest beginning
+\texttt{35c0b6bd39076a13}.
 
+\begin{table*}[t]
+\caption{Capture Files and SHA-256 Digests}
+\label{tab:hashes}
+\centering
+\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+File (\texttt{.pcapng}) & SHA-256 \\
+\midrule
+\ev{Port_Mirroring_Baseline} & \texttt{857cab54f478f93de952f2b65e38a191f366c5d10b35b822e5040e438f4e74b8} \\
+\ev{Port_mirroring_test_3} & \texttt{2b26f8ab64741daababc81373ec5e4ca891579a35cb73dd3d8b018c715620bba} \\
+\ev{Experiment3_capture} & \texttt{f7ea52d57cd319997804a9ac13f8b609f17c71e06b66c4039c78d8167b550cd0} \\
+\ev{exp2_m4_flip_m6_overload_2026-11-02} & \texttt{6cafd763ddd0b97d63bf2c9f62e00e1fc54f25d78a444bc18e423398fe241f70} \\
+\ev{mixed_hmi_attacker_2026-11-02} & \texttt{14bcd3a33f5e7c5970411e9e53d8f4200e14be34861d8f20006fdc3284409997} \\
+\ev{exp3_no_inline_baseline_2026-11-04} & \texttt{ddd963fb9ed68b5624bad2ed86a166ebd2edbb2d2e9aef8a8068039f0ce582ba} \\
+\ev{exp3_active_response_success_2026-11-04} & \texttt{4025110a9692c1ae06ccc73448251ca9d3b262351e66a12f0841b6bb8feea7c9} \\
+\ev{2026-11-09_port80_test} & \texttt{c567ebf7d5452cce6f02f4b038ea400b4e80082c92f563aa2cc067325d0d1fe2} \\
+\ev{2026-11-09_port80_ips_live} & \texttt{4619452f229185c052330f5159ae52db976421acc8dbdbb3a67f832f239d541c} \\
+\ev{2026-11-09_blackbox_discovery} & \texttt{c0655920c0a521f3b6652d93ae8c131022d4fd1e3cbac55582d1129c2ffba521} \\
+\bottomrule
+\end{tabular}
+\end{table*}
 
-
-% references section
-
-\begin{thebibliography}{2}
+\begin{thebibliography}{15}
 
 \bibitem{fbi-ics-2026}
-Federal Bureau of Investigation, ``Malicious Cyber Actors Targeting Water and Wastewater Sector Internet-Facing Programmable Logic Controllers,`` 2026.
-[Online]. Available: \href{https://www.fbi.gov/investigate/cyber/alerts/2026/malicious-cyber-actors-targeting-water-and-wastewater-sector-internet--facing-programmable-logic-controllers-causing-operational-disruptions}{FBI Cyber Alert}}
+Federal Bureau of Investigation and U.S. Environmental Protection Agency,
+``Malicious cyber actors targeting water and wastewater sector Internet-facing
+programmable logic controllers, causing operational disruptions,'' public service
+announcement, Jul. 30, 2026. [Online]. Available:
+\url{https://www.fbi.gov/investigate/cyber/alerts/2026/malicious-cyber-actors-targeting-water-and-wastewater-sector-internet--facing-programmable-logic-controllers-causing-operational-disruptions}
+
+\bibitem{clickondetroit-water}
+L. Kostiuk, ``FBI investigates cyberattacks on water systems across seven states,
+Michigan among those hit,'' ClickOnDetroit (WDIV), Aug. 3, 2026. [Online].
+Available:
+\url{https://www.clickondetroit.com/news/local/2026/08/03/fbi-investigates-cyberattacks-on-water-systems-across-seven-states-michigan-among-those-hit/}
+
+\bibitem{modbus-app}
+Modbus Organization, ``MODBUS application protocol specification V1.1b3,'' Apr.
+2012. [Online]. Available:
+\url{https://www.modbus.org/file/secure/modbusprotocolspecification.pdf}
+
+\bibitem{modbus-tcp}
+Modbus Organization, ``MODBUS messaging on TCP/IP implementation guide V1.0b,''
+Oct. 2006. [Online]. Available:
+\url{https://www.modbus.org/file/secure/messagingimplementationguide.pdf}
+
+\bibitem{modbus-security}
+Modbus Organization, ``MODBUS/TCP security protocol specification,'' v3.6, Jul.
+2021. [Online]. Available:
+\url{https://www.modbus.org/file/secure/modbussecurityprotocol.pdf}
+
+\bibitem{schneider-m221-protocols}
+Schneider Electric, ``What Ethernet communication protocols are available for
+M221 controllers with an Ethernet port?'' FAQ FA300797. [Online]. Available:
+\url{https://www.se.com/au/en/faqs/FA300797/}
+
+\bibitem{schneider-m221-ports}
+Schneider Electric, ``Which are the ports that can be open when we use
+EcoStruxure Machine Expert Basic to programmed the Modicon M221?'' FAQ
+FAQ000255091. [Online]. Available:
+\url{https://www.se.com/uk/en/faqs/FAQ000255091/}
+
+\bibitem{kaspersky-umas}
+Kaspersky ICS CERT, ``The secrets of Schneider Electric's UMAS protocol,''
+Sep. 29, 2022. [Online]. Available:
+\url{https://ics-cert.kaspersky.com/publications/reports/2022/09/29/the-secrets-of-schneider-electrics-umas-protocol/}
+
+\bibitem{suricata-modbus}
+Open Information Security Foundation, ``Modbus keyword,'' Suricata User Guide.
+[Online]. Available: \url{https://docs.suricata.io/en/latest/rules/modbus-keyword.html}
+
+\bibitem{nist80082}
+K. Stouffer \emph{et al.}, ``Guide to operational technology (OT) security,''
+NIST, Gaithersburg, MD, USA, Spec. Publ. 800-82 Rev. 3, Sep. 2023,
+doi: 10.6028/NIST.SP.800-82r3.
+
+\bibitem{nist80086}
+K. Kent, S. Chevalier, T. Grance, and H. Dang, ``Guide to integrating forensic
+techniques into incident response,'' NIST, Gaithersburg, MD, USA, Spec. Publ.
+800-86, Aug. 2006, doi: 10.6028/NIST.SP.800-86.
+
+\bibitem{wireshark}
+Wireshark Foundation, ``Wireshark.'' [Online]. Available:
+\url{https://www.wireshark.org}
+
+\bibitem{scapy}
+P. Biondi and the Scapy community, ``Scapy.'' [Online]. Available:
+\url{https://scapy.net}
+
+\bibitem{nmap}
+G. Lyon, ``Nmap.'' [Online]. Available: \url{https://nmap.org}
 
 \bibitem{controlshield-repo}
-J. Ortiz et al., ``ControlShield,'' GitHub repository. [Online]. Available:
-\href{https://github.com/juanrortiz/ControlShield}{ControlShield GitHub repository}.
+J. Ortiz, R. Sharma, D. Jessup, and H. Hsu, ``ControlShield,'' GitHub repository.
+[Online]. Available: \url{https://github.com/juanrortiz/ControlShield}
 
 \end{thebibliography}
-
-% biography section
-
-\begin{IEEEbiographynophoto}{John Doe}
-Biography text here.
-\end{IEEEbiographynophoto}
-
-
-\begin{IEEEbiographynophoto}{Jane Doe}
-Biography text here.
-\end{IEEEbiographynophoto}
-
-
-
-
-
 
 \end{document}

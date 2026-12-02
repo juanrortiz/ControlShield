@@ -3,34 +3,165 @@
 \providecommand\HyField@AuxAddToFields[1]{}
 \providecommand\HyField@AuxAddToCoFields[2]{}
 \citation{fbi-ics-2026}
+\citation{clickondetroit-water}
 \@writefile{toc}{\contentsline {section}{\numberline {I}Introduction}{1}{section.1}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces A hard wired control system using traditional rack implementations of timers, relays, contactors, etc.}}{1}{figure.1}\protected@file@percent }
-\newlabel{fig:relay-ladder}{{1}{1}{A hard wired control system using traditional rack implementations of timers, relays, contactors, etc}{figure.1}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces The Modicon 084 was early development of the Programmable Logic Controller designed in 1968 by Dick Morley's Bedford Associates.}}{2}{figure.2}\protected@file@percent }
-\newlabel{fig:retro-plc}{{2}{2}{The Modicon 084 was early development of the Programmable Logic Controller designed in 1968 by Dick Morley's Bedford Associates}{figure.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces A hard wired control system using traditional rack implementations of timers, relays, contactors, etc. Source: \href  {https://ladderlogicworld.com/relay-logic-vs-ladder-logic/}{Ladder Logic World}.}}{1}{figure.1}\protected@file@percent }
+\newlabel{fig:relay-ladder}{{1}{1}{A hard wired control system using traditional rack implementations of timers, relays, contactors, etc. Source: \href {https://ladderlogicworld.com/relay-logic-vs-ladder-logic/}{Ladder Logic World}}{figure.1}{}}
+\citation{modbus-app}
+\citation{modbus-tcp}
+\citation{modbus-security}
+\citation{schneider-m221-protocols}
+\citation{schneider-m221-ports}
 \@writefile{toc}{\contentsline {section}{\numberline {II}Scenario}{2}{section.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {III}Methodology}{2}{section.3}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces This documentation directly outlines the automation logic and device configuration for the simulated control system.}}{2}{figure.3}\protected@file@percent }
-\newlabel{fig:pdf}{{3}{2}{This documentation directly outlines the automation logic and device configuration for the simulated control system}{figure.3}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Simulated Network topology for the ControlShield project.}}{2}{figure.4}\protected@file@percent }
-\newlabel{fig:topology}{{4}{2}{Simulated Network topology for the ControlShield project}{figure.4}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-A}}System Design}{2}{subsection.3.1}\protected@file@percent }
+\newlabel{sec:scenario}{{II}{2}{Scenario}{section.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-A}}Attacker Model}{2}{subsection.2.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Generated project documentation outlining the automation logic and device configuration of the simulated control system.}}{2}{figure.2}\protected@file@percent }
+\newlabel{fig:pdf}{{2}{2}{Generated project documentation outlining the automation logic and device configuration of the simulated control system}{figure.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {I}{\ignorespaces Modbus Function Codes Relevant to This Project}}{2}{table.1}\protected@file@percent }
+\newlabel{tab:fc}{{I}{2}{Modbus Function Codes Relevant to This Project}{table.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-B}}Security Objectives}{2}{subsection.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {III}Background and Related Work}{2}{section.3}\protected@file@percent }
+\newlabel{sec:background}{{III}{2}{Background and Related Work}{section.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-A}}Modbus TCP}{2}{subsection.3.1}\protected@file@percent }
+\newlabel{sec:modbus}{{\mbox  {III-A}}{2}{Modbus TCP}{subsection.3.1}{}}
+\citation{kaspersky-umas}
+\citation{suricata-modbus}
+\citation{nist80082}
+\citation{nist80086}
+\citation{wireshark}
+\citation{scapy}
+\citation{nmap}
+\citation{controlshield-repo}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-B}}Schneider Function Code 90}{3}{subsection.3.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-C}}Related Work}{3}{subsection.3.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {IV}Methodology}{3}{section.4}\protected@file@percent }
+\newlabel{sec:method}{{IV}{3}{Methodology}{section.4}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Simulated network topology for the ControlShield project, showing the mirror setting recorded on November~9, 2026. The set of mirrored ports changed during the project; see the text.}}{3}{figure.3}\protected@file@percent }
+\newlabel{fig:topology}{{3}{3}{Simulated network topology for the ControlShield project, showing the mirror setting recorded on November~9, 2026. The set of mirrored ports changed during the project; see the text}{figure.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Physical testbed showing the HMIS5T HMI (lower left), TM221CE24T PLC (lower right) and TP-Link TL-SG105E switch (top).}}{3}{figure.4}\protected@file@percent }
+\newlabel{fig:testbed}{{4}{3}{Physical testbed showing the HMIS5T HMI (lower left), TM221CE24T PLC (lower right) and TP-Link TL-SG105E switch (top)}{figure.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-A}}System Design}{3}{subsection.4.1}\protected@file@percent }
+\newlabel{sec:exposed}{{\mbox  {IV-A}}{3}{System Design}{subsection.4.1}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Control hardware: the HMI (left), shown unpowered, and the TM221CE24T PLC (right).}}{4}{figure.5}\protected@file@percent }
+\newlabel{fig:hmi-plc}{{5}{4}{Control hardware: the HMI (left), shown unpowered, and the TM221CE24T PLC (right)}{figure.5}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces This is the graphical interface for the HMI that was made to simulate the Waste Water Facility, shown in the Vijeo Designer runtime at the 80\% level.}}{4}{figure.6}\protected@file@percent }
+\newlabel{fig:tank80}{{6}{4}{This is the graphical interface for the HMI that was made to simulate the Waste Water Facility, shown in the Vijeo Designer runtime at the 80\% level}{figure.6}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {IV-A}1}ICS Network Architecture}{4}{subsubsection.4.1.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {II}{\ignorespaces Testbed Hosts}}{4}{table.2}\protected@file@percent }
+\newlabel{tab:hosts}{{II}{4}{Testbed Hosts}{table.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {III}{\ignorespaces Software}}{4}{table.3}\protected@file@percent }
+\newlabel{tab:sw}{{III}{4}{Software}{table.3}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {IV-A}2}Simulated Process and PLC Logic}{4}{subsubsection.4.1.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Ladder logic of the simulated tank, taken from the generated PLC documentation. \texttt  {\%M4} in parallel with the stop contact is the vulnerability; \texttt  {\%M7} in series on Rung0 is the Guardian lockout.}}{5}{figure.7}\protected@file@percent }
+\newlabel{fig:ladder}{{7}{5}{Ladder logic of the simulated tank, taken from the generated PLC documentation. \texttt {\%M4} in parallel with the stop contact is the vulnerability; \texttt {\%M7} in series on Rung0 is the Guardian lockout}{figure.7}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {IV}{\ignorespaces Modbus Map of the Simulated Process}}{5}{table.4}\protected@file@percent }
+\newlabel{tab:map}{{IV}{5}{Modbus Map of the Simulated Process}{table.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-B}}Evidence Collection and Handling}{5}{subsection.4.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-C}}Measures}{5}{subsection.4.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces HMI operator screen states in the Vijeo Designer runtime.}}{6}{figure.8}\protected@file@percent }
+\newlabel{fig:hmistates}{{8}{6}{HMI operator screen states in the Vijeo Designer runtime}{figure.8}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {V}PLC Guardian Design}{6}{section.5}\protected@file@percent }
+\newlabel{sec:design}{{V}{6}{PLC Guardian Design}{section.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-A}}Decoder and Traffic Reassembly}{6}{subsection.5.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-B}}Authorization Policy}{6}{subsection.5.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-C}}Tamper-Evident Evidence Log}{6}{subsection.5.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {9}{\ignorespaces PLC Guardian data flow. Every sensor feeds one decoder, policy and evidence log. A BLOCK verdict from a trusted sensor can trigger the active response.}}{7}{figure.9}\protected@file@percent }
+\newlabel{fig:arch}{{9}{7}{PLC Guardian data flow. Every sensor feeds one decoder, policy and evidence log. A BLOCK verdict from a trusted sensor can trigger the active response}{figure.9}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {V}{\ignorespaces PLC Guardian Operating Modes and Their Validation Level}}{7}{table.5}\protected@file@percent }
+\newlabel{tab:modes}{{V}{7}{PLC Guardian Operating Modes and Their Validation Level}{table.5}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {VI}{\ignorespaces Detection Rules}}{7}{table.6}\protected@file@percent }
+\newlabel{tab:rules}{{VI}{7}{Detection Rules}{table.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-D}}Active Response: PLC-Assisted Lockout}{7}{subsection.5.4}\protected@file@percent }
+\newlabel{lst:policy}{{1}{8}{Guardian authorization decision for one request}{lstlisting.1}{}}
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {1}Guardian authorization decision for one request.}{8}{lstlisting.1}\protected@file@percent }
+\newlabel{lst:record}{{2}{8}{Two linked evidence records from a live test (fields abridged)}{lstlisting.2}{}}
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {2}Two linked evidence records from a live test (fields abridged).}{8}{lstlisting.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-E}}HTTP Coverage}{8}{subsection.5.5}\protected@file@percent }
+\newlabel{lst:lockout}{{3}{8}{Active-response lockout and its guards}{lstlisting.3}{}}
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {3}Active-response lockout and its guards.}{8}{lstlisting.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-F}}Inline Modbus Proxy}{8}{subsection.5.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-G}}Forensic Reporting, Baseline and Control Panel}{8}{subsection.5.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {VI}Experiments and Results}{8}{section.6}\protected@file@percent }
+\newlabel{sec:results}{{VI}{8}{Experiments and Results}{section.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-A}}Baseline Network Traffic Analysis}{8}{subsection.6.1}\protected@file@percent }
+\citation{controlshield-repo}
+\@writefile{lot}{\contentsline {table}{\numberline {VII}{\ignorespaces Experiments and Proposal Coverage}}{9}{table.7}\protected@file@percent }
+\newlabel{tab:plan}{{VII}{9}{Experiments and Proposal Coverage}{table.7}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {10}{\ignorespaces Normal operation: the level rises to 80 and the interlock holds it.}}{9}{figure.10}\protected@file@percent }
+\newlabel{fig:baseline}{{10}{9}{Normal operation: the level rises to 80 and the interlock holds it}{figure.10}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-B}}EXP\_1: Network Reconnaissance}{9}{subsection.6.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {VIII}{\ignorespaces Baseline Profile of the HMI}}{9}{table.8}\protected@file@percent }
+\newlabel{tab:baseline}{{VIII}{9}{Baseline Profile of the HMI}{table.8}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-C}}Exposed Services Exploitation}{9}{subsection.6.3}\protected@file@percent }
+\citation{controlshield-repo}
+\@writefile{lof}{\contentsline {figure}{\numberline {11}{\ignorespaces Values reported by the HMI web interface before and after the unauthenticated POST. The level leaves the 80 setpoint once the bypass is set.}}{10}{figure.11}\protected@file@percent }
+\newlabel{fig:webportal}{{11}{10}{Values reported by the HMI web interface before and after the unauthenticated POST. The level leaves the 80 setpoint once the bypass is set}{figure.11}{}}
+\newlabel{lst:exp2frame}{{4}{10}{EXP\_2 bypass write on the wire: FC5 to coil 4 (\pt {M4}), value ON}{lstlisting.4}{}}
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {4}EXP\_2 bypass write on the wire: FC5 to coil 4 (\texttt  {\%M4}), value ON.}{10}{lstlisting.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-D}}EXP\_2: Modbus TCP Attack}{10}{subsection.6.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-E}}EXP\_3: Blackbox Discovery and Fingerprinting}{10}{subsection.6.5}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {12}{\ignorespaces EXP\_2 on hardware without any response. The bypass write at frame 3255 is followed by overload. Earlier cycles are normal operator activity.}}{11}{figure.12}\protected@file@percent }
+\newlabel{fig:exp2}{{12}{11}{EXP\_2 on hardware without any response. The bypass write at frame 3255 is followed by overload. Earlier cycles are normal operator activity}{figure.12}{}}
+\newlabel{lst:classify}{{5}{11}{EXP\_3 behavioral classifier (simplified)}{lstlisting.5}{}}
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {5}EXP\_3 behavioral classifier (simplified).}{11}{lstlisting.5}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {13}{\ignorespaces Requests from the discovery sweep and three of the four lockout writes it triggered. The third appears just after the last request; the fourth, 5.5~s after it, is not shown. Both act on queued requests.}}{11}{figure.13}\protected@file@percent }
+\newlabel{fig:blackbox}{{13}{11}{Requests from the discovery sweep and three of the four lockout writes it triggered. The third appears just after the last request; the fourth, 5.5~s after it, is not shown. Both act on queued requests}{figure.13}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-F}}EXP\_4: Intrusion Prevention and Mitigation}{11}{subsection.6.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {VI-F}1}Modbus-Triggered Lockout}{11}{subsubsection.6.6.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {IX}{\ignorespaces Modbus Lockout Timeline (Capture Time)}}{12}{table.9}\protected@file@percent }
+\newlabel{tab:lockout}{{IX}{12}{Modbus Lockout Timeline (Capture Time)}{table.9}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {14}{\ignorespaces Tank level after the bypass write with and without the PLC-assisted lockout. The traces come from separate runs with different starting states.}}{12}{figure.14}\protected@file@percent }
+\newlabel{fig:lockout}{{14}{12}{Tank level after the bypass write with and without the PLC-assisted lockout. The traces come from separate runs with different starting states}{figure.14}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {VI-F}2}HTTP-Triggered Lockout}{12}{subsubsection.6.6.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {VI-F}3}Inline Enforcement on the Bench}{12}{subsubsection.6.6.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {VI-F}4}Detection Summary}{12}{subsubsection.6.6.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-G}}Forensic Reconstruction}{12}{subsection.6.7}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {X}{\ignorespaces Offline Policy Results With One Configuration}}{13}{table.10}\protected@file@percent }
+\newlabel{tab:detect}{{X}{13}{Offline Policy Results With One Configuration}{table.10}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {XI}{\ignorespaces Reconstructed Timeline of the Mixed Capture}}{13}{table.11}\protected@file@percent }
+\newlabel{tab:timeline}{{XI}{13}{Reconstructed Timeline of the Mixed Capture}{table.11}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {VII}Discussion}{13}{section.7}\protected@file@percent }
+\newlabel{sec:discussion}{{VII}{13}{Discussion}{section.7}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-A}}Objectives Revisited}{13}{subsection.7.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-B}}The Response Can Be Turned Against the Process}{13}{subsection.7.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {XII}{\ignorespaces Assessment Against Security Objectives}}{13}{table.12}\protected@file@percent }
+\newlabel{tab:obj}{{XII}{13}{Assessment Against Security Objectives}{table.12}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-C}}Lessons Learned During Development}{13}{subsection.7.3}\protected@file@percent }
+\newlabel{sec:lessons}{{\mbox  {VII-C}}{13}{Lessons Learned During Development}{subsection.7.3}{}}
+\citation{nist80082}
+\citation{modbus-security}
+\citation{controlshield-repo}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-D}}Limitations}{14}{subsection.7.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-E}}Recommendations}{14}{subsection.7.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-F}}Scope and Ethics}{14}{subsection.7.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {VIII}Conclusion}{14}{section.8}\protected@file@percent }
+\newlabel{sec:conclusion}{{VIII}{14}{Conclusion}{section.8}{}}
+\@writefile{toc}{\contentsline {section}{Appendix\nobreakspace  A: Running Procedures}{14}{section*.1}\protected@file@percent }
+\newlabel{app:run}{{A}{14}{\appendixname \nobreakspace \thesectiondis \\* Running Procedures}{section*.1}{}}
 \bibcite{fbi-ics-2026}{1}
-\bibcite{controlshield-repo}{2}
-\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces This is the graphical interface for the HMI that was made to simulate the Waste Water Facility.}}{3}{figure.5}\protected@file@percent }
-\newlabel{fig:tank80}{{5}{3}{This is the graphical interface for the HMI that was made to simulate the Waste Water Facility}{figure.5}{}}
-\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {III-A}1}ICS Network Architecture}{3}{subsubsection.3.1.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {III-A}2}PLC Guardian Design}{3}{subsubsection.3.1.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-B}}Experiments and Results}{3}{subsection.3.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {III-B}1}Baseline Network Traffic Analysis}{3}{subsubsection.3.2.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {III-B}2}Exposed Services Exploitation}{3}{subsubsection.3.2.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {III-B}3}Modbus TCP Attack}{3}{subsubsection.3.2.3}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {III-B}4}Intrusion Prevention and Mitigation}{3}{subsubsection.3.2.4}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {IV}Conclusion}{3}{section.4}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{Appendix\nobreakspace  A: Proof of the First Zonklar Equation}{3}{section*.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{Appendix\nobreakspace  B}{3}{section*.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{References}{3}{section*.3}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{Biographies}{3}{IEEEbiography.0}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{John Doe}{3}{IEEEbiography.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{Jane Doe}{3}{IEEEbiography.2}\protected@file@percent }
-\gdef \@abspage@last{3}
+\bibcite{clickondetroit-water}{2}
+\bibcite{modbus-app}{3}
+\bibcite{modbus-tcp}{4}
+\bibcite{modbus-security}{5}
+\bibcite{schneider-m221-protocols}{6}
+\bibcite{schneider-m221-ports}{7}
+\bibcite{kaspersky-umas}{8}
+\bibcite{suricata-modbus}{9}
+\bibcite{nist80082}{10}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {A-A}}Network and PLC Setup}{15}{subsection.Appendix.A.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {A-B}}Installing and Configuring PLC Guardian}{15}{subsection.Appendix.A.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {A-C}}Capturing and Preserving Traffic}{15}{subsection.Appendix.A.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {A-D}}Running and Analyzing}{15}{subsection.Appendix.A.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {A-E}}Reproducing the Experiments}{15}{subsection.Appendix.A.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {A-F}}Verifying This Report's Numbers}{15}{subsection.Appendix.A.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{Appendix\nobreakspace  B: Evidence Inventory}{15}{section*.2}\protected@file@percent }
+\newlabel{app:evidence}{{B}{15}{\appendixname \nobreakspace \thesectiondis \\* Evidence Inventory}{section*.2}{}}
+\@writefile{toc}{\contentsline {section}{References}{15}{section*.3}\protected@file@percent }
+\bibcite{nist80086}{11}
+\bibcite{wireshark}{12}
+\bibcite{scapy}{13}
+\bibcite{nmap}{14}
+\bibcite{controlshield-repo}{15}
+\@writefile{lot}{\contentsline {table}{\numberline {XIII}{\ignorespaces Capture Files and SHA-256 Digests}}{16}{table.13}\protected@file@percent }
+\newlabel{tab:hashes}{{XIII}{16}{Capture Files and SHA-256 Digests}{table.13}{}}
+\gdef \@abspage@last{16}
